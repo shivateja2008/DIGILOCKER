@@ -1,0 +1,210 @@
+{
+  "packs": [
+    {
+      "id": "internship",
+      "title": "Internship Placement Pack",
+      "description": "Essential documents required for campus placements, corporate internships, and company onboarding.",
+      "icon": "Briefcase",
+      "color": "blue",
+      "requiredDocuments": [
+        {
+          "id": "resume",
+          "name": "Updated Resume / CV",
+          "category": "Academic",
+          "keywords": ["resume", "cv", "curriculum"],
+          "tip": "Export from Overleaf (LaTeX) or Google Docs as a single-page clean PDF."
+        },
+        {
+          "id": "college_id",
+          "name": "Current College ID Card",
+          "category": "Identity",
+          "keywords": ["college id", "student id", "campus id"],
+          "tip": "Scan front and back using your phone camera or obtain a digital copy from your college portal."
+        },
+        {
+          "id": "sem_marksheet",
+          "name": "Latest Semester Marksheet / Grade Card",
+          "category": "Academic",
+          "keywords": ["marksheet", "grade", "transcript", "semester"],
+          "tip": "Download your official provisional grade report from your university examination portal."
+        },
+        {
+          "id": "bonafide",
+          "name": "NOC / Bonafide Certificate",
+          "category": "Certificates",
+          "keywords": ["bonafide", "noc", "permission", "internship letter"],
+          "tip": "Request a No Objection Certificate from your College Academic Section or Training & Placement Cell."
+        },
+        {
+          "id": "skills_cert",
+          "name": "Technical / Domain Certificate",
+          "category": "Certificates",
+          "keywords": ["certificate", "coursera", "nptel", "hackathon", "training"],
+          "tip": "Export certificates from Coursera, NPTEL, Udemy, or previous hackathon achievements."
+        }
+      ]
+    },
+    {
+      "id": "scholarship",
+      "title": "National & State Scholarship Pack",
+      "description": "Comprehensive document kit required for NSP, state scholarships, and merit assistance programs.",
+      "icon": "Award",
+      "color": "amber",
+      "requiredDocuments": [
+        {
+          "id": "aadhaar",
+          "name": "Aadhaar Card / National ID",
+          "category": "Identity",
+          "keywords": ["aadhaar", "uidai", "id card"],
+          "tip": "Download masked or e-Aadhaar PDF from the official UIDAI website (myaadhaar.uidai.gov.in)."
+        },
+        {
+          "id": "income_cert",
+          "name": "Income Certificate",
+          "category": "Certificates",
+          "keywords": ["income", "tahasildar", "revenue"],
+          "tip": "Issued by your local Revenue Officer/Tehsildar or MeeSeva/e-District citizen portal."
+        },
+        {
+          "id": "caste_cert",
+          "name": "Caste / Category Certificate (if applicable)",
+          "category": "Certificates",
+          "keywords": ["caste", "community", "category", "obc", "sc", "st", "ews"],
+          "tip": "Obtain certified copy from state revenue department portal."
+        },
+        {
+          "id": "bank_passbook",
+          "name": "Student Bank Passbook / Cancelled Cheque",
+          "category": "Identity",
+          "keywords": ["passbook", "bank", "cheque", "statement"],
+          "tip": "Front page showing your Name, Account Number and IFSC code clearly stamped by bank."
+        },
+        {
+          "id": "fee_receipt",
+          "name": "Current Academic Year Fee Receipt",
+          "category": "Academic",
+          "keywords": ["fee", "receipt", "tuition", "challan"],
+          "tip": "Download from college ERP accounts desk or bank payment portal."
+        }
+      ]
+    },
+    {
+      "id": "passport",
+      "title": "Passport & Study Visa Application",
+      "description": "Standard checklist verified by Passport Seva Kendra (PSK) and international embassies.",
+      "icon": "Globe",
+      "color": "indigo",
+      "requiredDocuments": [
+        {
+          "id": "tenth_marksheet",
+          "name": "10th Standard / Matriculation Certificate (DOB Proof)",
+          "category": "Protected Certificates",
+          "keywords": ["10th", "matriculation", "ssc", "cbse 10"],
+          "tip": "Original 10th certificate issued by State Board, CBSE, or ICSE showing exact date of birth."
+        },
+        {
+          "id": "twelfth_marksheet",
+          "name": "12th Standard / Intermediate Marksheet",
+          "category": "Protected Certificates",
+          "keywords": ["12th", "intermediate", "hsc", "cbse 12"],
+          "tip": "Senior secondary school completion certificate and marksheet."
+        },
+        {
+          "id": "address_proof",
+          "name": "Proof of Address (Electricity Bill / Water / Aadhaar)",
+          "category": "Identity",
+          "keywords": ["address", "electricity", "bill", "rental", "domicile"],
+          "tip": "Utility bill within last 2 months or registered rental agreement in your/parent's name."
+        },
+        {
+          "id": "pan_card",
+          "name": "PAN Card / Voter ID",
+          "category": "Identity",
+          "keywords": ["pan", "voter", "election"],
+          "tip": "Download e-PAN from NSDL / UTIITSL or scan physical PAN card."
+        }
+      ]
+    },
+    {
+      "id": "hostel",
+      "title": "Hostel & Campus Accommodation",
+      "description": "Verification checklist required by University Warden and Housing management.",
+      "icon": "Home",
+      "color": "emerald",
+      "requiredDocuments": [
+        {
+          "id": "allotment_letter",
+          "name": "Hostel Admission / Allotment Slip",
+          "category": "Other",
+          "keywords": ["allotment", "hostel slip", "admission order"],
+          "tip": "Issued by chief warden office upon room allocation confirmation."
+        },
+        {
+          "id": "medical_fitness",
+          "name": "Medical Fitness & Blood Group Report",
+          "category": "Other",
+          "keywords": ["medical", "fitness", "doctor", "blood group"],
+          "tip": "Obtained from registered MBBS medical practitioner or university health center."
+        },
+        {
+          "id": "anti_ragging",
+          "name": "Anti-Ragging Undertaking Affidavit",
+          "category": "Certificates",
+          "keywords": ["ragging", "affidavit", "undertaking", "declaration"],
+          "tip": "Download from antiragging.in or submit notary stamped affidavit."
+        },
+        {
+          "id": "parent_consent",
+          "name": "Parent / Guardian Consent & ID Proof",
+          "category": "Identity",
+          "keywords": ["parent", "guardian", "father", "mother", "consent"],
+          "tip": "Signed declaration along with Aadhaar/Voter ID photocopy of father or mother."
+        }
+      ]
+    },
+    {
+      "id": "higher_studies",
+      "title": "Higher Studies (GATE, CAT, GRE, MS/MBA)",
+      "description": "Academic dossier required for university admissions, counseling, and document verification.",
+      "icon": "GraduationCap",
+      "color": "purple",
+      "requiredDocuments": [
+        {
+          "id": "degree_provisional",
+          "name": "Provisional Degree / Degree Certificate",
+          "category": "Protected Certificates",
+          "keywords": ["degree", "provisional", "convocation", "graduation"],
+          "tip": "Issued by university registrar upon completion of graduation requirements."
+        },
+        {
+          "id": "consolidated_marksheet",
+          "name": "Consolidated Marksheet (CMM) / Transcripts",
+          "category": "Protected Certificates",
+          "keywords": ["consolidated", "cmm", "transcript", "cumulative"],
+          "tip": "Official sealed transcript from Controller of Examinations."
+        },
+        {
+          "id": "exam_scorecard",
+          "name": "Entrance Exam Scorecard (GATE / CAT / GRE / IELTS)",
+          "category": "Academic",
+          "keywords": ["scorecard", "gate", "cat", "gre", "ielts", "toefl"],
+          "tip": "Official scorecard downloaded from conducting institute portal."
+        },
+        {
+          "id": "lor_letter",
+          "name": "Letter of Recommendation (LOR)",
+          "category": "Academic",
+          "keywords": ["lor", "recommendation", "referee", "reference"],
+          "tip": "Academic recommendation signed by Professor or Department HOD on institutional letterhead."
+        },
+        {
+          "id": "sop_essay",
+          "name": "Statement of Purpose (SOP)",
+          "category": "Academic",
+          "keywords": ["sop", "purpose", "essay", "personal statement"],
+          "tip": "Structured essay highlighting your research interests and career goals."
+        }
+      ]
+    }
+  ]
+}

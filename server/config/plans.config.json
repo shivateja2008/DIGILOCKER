@@ -1,0 +1,72 @@
+{
+  "plans": [
+    {
+      "id": "free",
+      "name": "Free Tier",
+      "storageBytes": 1073741824,
+      "storageMB": 1024,
+      "storageGB": 1,
+      "price": {
+        "monthly": 0,
+        "yearly": 0,
+        "currency": "INR",
+        "symbol": "₹"
+      },
+      "features": [
+        "1 GB Secure Cloud Storage",
+        "Encrypted Vault Protection",
+        "Basic File Converter",
+        "Read-Only Share Links (24h)",
+        "Standard Document Health Score"
+      ],
+      "popular": false,
+      "note": "Free forever for all verified students"
+    },
+    {
+      "id": "plus",
+      "name": "Student Plus",
+      "storageBytes": 5368709120,
+      "storageMB": 5120,
+      "storageGB": 5,
+      "price": {
+        "monthly": 49,
+        "yearly": 499,
+        "currency": "INR",
+        "symbol": "₹"
+      },
+      "features": [
+        "5 GB High-Speed Storage",
+        "AES-256 Encrypted Vault",
+        "Unlimited Redact & Watermark Studio",
+        "Opportunity Pack Bundling (ZIP / Link)",
+        "Chunked Resumable Uploads (50MB+)",
+        "Priority Expiry Alerts (Email + SMS)"
+      ],
+      "popular": true,
+      "note": "Placeholder pricing for hackathon demo"
+    },
+    {
+      "id": "pro",
+      "name": "Campus Pro",
+      "storageBytes": 21474836480,
+      "storageMB": 20480,
+      "storageGB": 20,
+      "price": {
+        "monthly": 149,
+        "yearly": 1499,
+        "currency": "INR",
+        "symbol": "₹"
+      },
+      "features": [
+        "20 GB Ultra Storage for Projects & Videos",
+        "All Plus Tier Features Included",
+        "Permanent & Password-Protected Share Links",
+        "Automated Name Mismatch AI Detector",
+        "Full Audit Log Export & Recovery",
+        "Dedicated Student Concierge Support"
+      ],
+      "popular": false,
+      "note": "Placeholder pricing for hackathon demo"
+    }
+  ]
+}

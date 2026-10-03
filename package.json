@@ -1,0 +1,43 @@
+{
+  "name": "student-digital-locker",
+  "version": "1.0.0",
+  "description": "Student Digital Locker - Personal secure storage, placement-readiness, redacting, file conversion, and vault protection.",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "server": "node server/server.js",
+    "client": "npm.cmd run dev --prefix client",
+    "build:client": "npm.cmd run build --prefix client",
+    "build": "npm.cmd run build --prefix client",
+    "install:all": "npm.cmd install && npm.cmd install --prefix client",
+    "dev": "concurrently -k \"node server/server.js\" \"npm.cmd run dev --prefix client\""
+  },
+  "keywords": [
+    "digital-locker",
+    "student",
+    "hackathon",
+    "vault",
+    "security",
+    "redaction",
+    "file-converter",
+    "razorpay"
+  ],
+  "author": "Buildion Hackathon Team",
+  "license": "MIT",
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.3.1",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.9.14",
+    "razorpay": "^2.9.4",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
