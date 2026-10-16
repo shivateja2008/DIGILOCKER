@@ -68,6 +68,7 @@ export default function AuthPage({ initialOpen = false }) {
   // Form Fields
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -100,8 +101,16 @@ export default function AuthPage({ initialOpen = false }) {
   const handleSignupSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim()) return setError('Please enter your full name');
-    if (!identifier.trim()) return setError(`Please enter your ${identifierType}`);
-    if (password.length < 6) return setError('Password must be at least 6 characters');
+    if (!identifier.trim()) return setError('Please enter your email address');
+    if (password.length < 6) return setError('Please enter a password with at least 6 characters');
+
+    // Optional phone validation if filled
+    if (phone.trim()) {
+      const cleanPhone = phone.replace(/\D/g, '');
+      if (cleanPhone.length < 10) {
+        return setError('Please enter a valid 10-digit mobile number, or leave it blank');
+      }
+    }
 
     setLoading(true);
     setError('');
@@ -109,10 +118,10 @@ export default function AuthPage({ initialOpen = false }) {
 
     try {
       const res = await api.post('/api/signup', {
-        name,
-        identifierType,
-        identifier,
-        password
+        name: name.trim(),
+        email: identifier.trim(),
+        password,
+        phone: phone.trim() || undefined
       });
 
       setOtpTarget(res.target);
@@ -120,7 +129,7 @@ export default function AuthPage({ initialOpen = false }) {
       if (res.devOtp) setDevOtp(res.devOtp);
       setIsOtpStep(true);
       setCooldown(30);
-      setSuccessMsg(`Verification OTP sent to ${res.target}`);
+      setSuccessMsg(`Verification OTP sent to your email: ${res.target}`);
     } catch (err) {
       setError(err.message || 'Signup failed');
     } finally {
@@ -245,7 +254,7 @@ export default function AuthPage({ initialOpen = false }) {
     setName('Rahul Kumar');
     setIdentifier('rahul.student@campus.edu');
     setPassword('Student@123');
-    setIdentifierType('email');
+    setPhone('9876543210');
   };
 
   const handleGoogleSignIn = async () => {
@@ -607,11 +616,14 @@ export default function AuthPage({ initialOpen = false }) {
               <form onSubmit={handleVerifyOtp} className="space-y-4">
                 <div className="text-center space-y-1">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Enter Verification Code
+                    {otpType === 'signup' ? 'Verify Email to Create Account' : 'Enter Verification Code'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    We sent a 6-digit OTP code to <br />
-                    <span className="font-semibold text-brandBlue">{otpTarget}</span>
+                    We sent a 6-digit verification code to your email: <br />
+                    <span className="font-semibold text-brandBlue inline-flex items-center gap-1.5 justify-center mt-1">
+                      <Mail className="w-3.5 h-3.5 inline text-brandBlue" />
+                      {otpTarget}
+                    </span>
                   </p>
                 </div>
 
@@ -652,7 +664,7 @@ export default function AuthPage({ initialOpen = false }) {
                   className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-brandBlue hover:bg-brandBlueHover text-white shadow-lg shadow-brandBlue/30 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  <span>Verify & Continue</span>
+                  <span>{otpType === 'signup' ? 'Verify OTP & Create Account' : 'Verify & Continue'}</span>
                 </button>
 
                 <div className="flex items-center justify-between text-xs pt-2">
@@ -693,7 +705,7 @@ export default function AuthPage({ initialOpen = false }) {
                     type="text"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="e.g. rahul@campus.edu or 9876543210"
+                    placeholder="Enter email or mobile number"
                     className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brandBlue"
                   />
                 </div>
@@ -760,42 +772,16 @@ export default function AuthPage({ initialOpen = false }) {
                 {/* SIGNUP FORM */}
                 {isSignup ? (
                   <form onSubmit={handleSignupSubmit} className="space-y-3">
-                    {/* Identifier Type Selector: Email or Phone */}
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        Sign up with
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIdentifierType('email')}
-                          className={`py-2 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
-                            identifierType === 'email'
-                              ? 'border-brandBlue bg-brandBlue/15 text-brandBlue font-semibold'
-                              : 'border-lightBorder dark:border-darkBorder text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          <Mail className="w-3.5 h-3.5" />
-                          <span>Email</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIdentifierType('phone')}
-                          className={`py-2 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
-                            identifierType === 'phone'
-                              ? 'border-brandBlue bg-brandBlue/15 text-brandBlue font-semibold'
-                              : 'border-lightBorder dark:border-darkBorder text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                          <span>Phone (+91)</span>
-                        </button>
-                      </div>
+                    <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-brandBlue text-xs flex items-center gap-2">
+                      <Mail className="w-4 h-4 flex-shrink-0" />
+                      <span>
+                        Sign up with your email and password. An OTP will be sent to your email to verify your locker.
+                      </span>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        Full Name
+                        Full Name <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
                         <User className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
@@ -803,35 +789,33 @@ export default function AuthPage({ initialOpen = false }) {
                           type="text"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="Rahul Kumar"
+                          placeholder="Enter full name"
                           className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brandBlue"
+                          required
                         />
                       </div>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        {identifierType === 'email' ? 'Student Email Address' : 'Indian Mobile Number'}
+                        Email Address <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
-                        {identifierType === 'email' ? (
-                          <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                        ) : (
-                          <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                        )}
+                        <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                         <input
-                          type={identifierType === 'email' ? 'email' : 'tel'}
+                          type="email"
                           value={identifier}
                           onChange={(e) => setIdentifier(e.target.value)}
-                          placeholder={identifierType === 'email' ? 'rahul@campus.edu' : '9876543210'}
+                          placeholder="Enter email address"
                           className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brandBlue"
+                          required
                         />
                       </div>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        Create Password
+                        Password <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
                         <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
@@ -839,8 +823,9 @@ export default function AuthPage({ initialOpen = false }) {
                           type={showPassword ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="At least 6 characters"
+                          placeholder="Enter password"
                           className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brandBlue"
+                          required
                         />
                         <button
                           type="button"
@@ -850,24 +835,37 @@ export default function AuthPage({ initialOpen = false }) {
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
-                      {password && (
-                        <div className="mt-1.5 flex items-center gap-2 text-[10px]">
-                          <span className="text-slate-400">Strength:</span>
-                          <span className="font-semibold text-slate-900 dark:text-white">{strength.label}</span>
-                          <div className="flex-1 h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                            <div className={`h-full ${strength.color}`} style={{ width: `${strength.score}%` }} />
-                          </div>
-                        </div>
-                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          Mobile Number
+                        </label>
+                        <span className="text-[10px] text-slate-400 italic font-medium">Optional</span>
+                      </div>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                        <input
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="Enter mobile number"
+                          className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brandBlue"
+                        />
+                      </div>
+                      <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
+                        No OTP required for mobile. Used only for emergency locker notifications.
+                      </p>
                     </div>
 
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-brandBlue hover:bg-brandBlueHover text-white shadow-lg shadow-brandBlue/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-brandBlue hover:bg-brandBlueHover text-white shadow-lg shadow-brandBlue/30 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
                     >
                       {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
-                      <span>Sign Up & Send OTP</span>
+                      <span>Sign Up & Send Email OTP</span>
                     </button>
                   </form>
                 ) : (
@@ -905,7 +903,7 @@ export default function AuthPage({ initialOpen = false }) {
                           type="text"
                           value={identifier}
                           onChange={(e) => setIdentifier(e.target.value)}
-                          placeholder="e.g. student@campus.edu or 9876543210"
+                          placeholder="Enter email or mobile number"
                           className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brandBlue"
                         />
                       </div>

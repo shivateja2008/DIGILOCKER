@@ -45,17 +45,19 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
-// 3. CREATE RAZORPAY ORDER
+// 3. CREATE RAZORPAY ORDER (Strictly Annual Billing: Fixed amount per year, not monthly)
 router.post('/create-order', requireAuth, async (req, res) => {
   try {
-    const { planId, cycle = 'monthly' } = req.body;
+    const { planId } = req.body;
     const plan = plansConfig.plans.find(p => p.id === planId);
 
     if (!plan || plan.id === 'free') {
       return res.status(400).json({ success: false, message: 'Invalid paid plan selected' });
     }
 
-    const price = cycle === 'yearly' ? plan.price.yearly : plan.price.monthly;
+    // Billing is strictly per year at the fixed annual price
+    const cycle = 'yearly';
+    const price = plan.price.yearly;
     const amountInPaise = price * 100;
     const receipt = `rcpt_${Date.now()}_${req.userId.substring(0, 6)}`;
 
@@ -118,7 +120,7 @@ router.post('/create-order', requireAuth, async (req, res) => {
 // 4. VERIFY PAYMENT SIGNATURE (SERVER-SIDE ENFORCEMENT & IDEMPOTENCY)
 router.post('/verify-payment', requireAuth, async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, cycle = 'monthly' } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId } = req.body;
 
     if (!razorpay_order_id || !razorpay_payment_id) {
       return res.status(400).json({ success: false, message: 'Missing payment identifiers' });
@@ -145,14 +147,11 @@ router.post('/verify-payment', requireAuth, async (req, res) => {
       }
     }
 
-    // Compute expiry date (1 month or 1 year)
+    // Annual billing: always 1 full year validity from activation
+    const cycle = 'yearly';
     const now = new Date();
     const expiryDate = new Date(now);
-    if (cycle === 'yearly') {
-      expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-    } else {
-      expiryDate.setMonth(expiryDate.getMonth() + 1);
-    }
+    expiryDate.setFullYear(expiryDate.getFullYear() + 1);
 
     // Upgrade user tier in database
     await Users.findByIdAndUpdate(req.userId, {
@@ -169,7 +168,7 @@ router.post('/verify-payment', requireAuth, async (req, res) => {
       planId: plan.id,
       planName: plan.name,
       cycle,
-      amount: cycle === 'yearly' ? plan.price.yearly : plan.price.monthly,
+      amount: plan.price.yearly,
       currency: 'INR',
       status: 'completed',
       expiresAt: expiryDate.toISOString()
@@ -178,14 +177,14 @@ router.post('/verify-payment', requireAuth, async (req, res) => {
     await logActivity({
       userId: req.userId,
       action: 'payment',
-      details: `Successfully upgraded to ${plan.name} (${cycle}). Limit increased to ${plan.storageGB} GB.`,
+      details: `Successfully upgraded to ${plan.name} (Annual: ₹${plan.price.yearly}/year). Limit increased to ${plan.storageGB} GB.`,
       ip: req.ip,
       userAgent: req.headers['user-agent']
     });
 
     return res.json({
       success: true,
-      message: `Congratulations! Your locker is now upgraded to ${plan.name} (${plan.storageGB} GB).`,
+      message: `Congratulations! Your locker is now upgraded to ${plan.name} (${plan.storageGB} GB) with 1 full year access.`,
       plan: plan.id,
       planExpiresAt: expiryDate.toISOString(),
       receiptId: payment._id

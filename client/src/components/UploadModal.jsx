@@ -15,56 +15,173 @@ import { api } from '../utils/api';
 import { useVault } from '../context/VaultContext';
 import { formatBytes } from '../utils/helpers';
 
-export default function UploadModal({ isOpen, onClose, defaultCategoryId = null, onUploadSuccess }) {
+export default function UploadModal({ isOpen, onClose, defaultCategoryId = null, suggestedTitle = '', onUploadSuccess }) {
   const { isUnlocked, requestUnlock } = useVault();
   const fileInputRef = useRef(null);
 
   const [categories, setCategories] = useState([]);
+  const [existingDocs, setExistingDocs] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(defaultCategoryId || '');
   const [expiryDate, setExpiryDate] = useState('');
-  const [nameOnDocument, setNameOnDocument] = useState('');
   const [files, setFiles] = useState([]); // { file, status, progress, error }
   const [isUploading, setIsUploading] = useState(false);
   const [generalError, setGeneralError] = useState('');
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setFiles([]);
+      setIsUploading(false);
+      setGeneralError('');
+      setExpiryDate('');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return;
+    }
 
-    const fetchCategories = async () => {
+    // Modal opened: reset files and stale errors
+    setFiles([]);
+    setIsUploading(false);
+    setGeneralError('');
+    setExpiryDate('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+
+    const fetchCategoriesAndDocs = async () => {
       try {
-        const res = await api.get('/api/categories');
-        setCategories(res.categories || []);
-        if (!selectedCategory && res.categories?.length > 0) {
-          setSelectedCategory(defaultCategoryId || res.categories[0]._id);
+        const [catRes, docsRes] = await Promise.all([
+          api.get('/api/categories'),
+          api.get('/api/docs?trash=false')
+        ]);
+        const list = catRes.categories || [];
+        setCategories(list);
+        setExistingDocs(docsRes.documents || []);
+        if (defaultCategoryId && list.some(c => c._id === defaultCategoryId)) {
+          setSelectedCategory(defaultCategoryId);
+        } else if (!selectedCategory || !list.some(c => c._id === selectedCategory)) {
+          const defaultCat = list.find(c => !c.isProtected) || list[0];
+          if (defaultCat) {
+            setSelectedCategory(defaultCat._id);
+          }
         }
       } catch (err) {
-        console.error('Failed to load categories:', err);
+        console.error('Failed to load categories/documents:', err);
       }
     };
 
-    fetchCategories();
+    fetchCategoriesAndDocs();
+  }, [isOpen, defaultCategoryId]);
+
+  // Synchronize category if defaultCategoryId updates while open
+  useEffect(() => {
+    if (isOpen && defaultCategoryId) {
+      setSelectedCategory(defaultCategoryId);
+    }
   }, [isOpen, defaultCategoryId]);
 
   if (!isOpen) return null;
 
   const handleFileSelect = (selectedFileList) => {
-    const newFiles = Array.from(selectedFileList).map(file => ({
-      file,
-      name: file.name,
-      size: file.size,
-      status: 'pending', // pending | uploading | success | error
-      progress: 0,
-      error: null
-    }));
+    if (!selectedFileList || selectedFileList.length === 0) return;
+    const incoming = Array.from(selectedFileList);
 
-    setFiles(prev => [...prev, ...newFiles]);
+    const cleanBaseName = (name) => {
+      if (!name) return '';
+      return name.trim().replace(/\.[a-zA-Z0-9]{1,6}$/, '').trim().toLowerCase();
+    };
+
+    setFiles(prev => {
+      const existingKeys = new Set(prev.map(f => `${f.name}-${f.size}`));
+
+      const newFiles = incoming
+        .filter(file => !existingKeys.has(`${file.name}-${file.size}`))
+        .map((file, incomingIdx) => {
+          let baseTitle = (incomingIdx === 0 && suggestedTitle ? suggestedTitle : '').trim();
+          if (!baseTitle) {
+            baseTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, ' ').trim() || file.name;
+            if (baseTitle === baseTitle.toLowerCase()) {
+              baseTitle = baseTitle.charAt(0).toUpperCase() + baseTitle.slice(1);
+            }
+          }
+
+          return {
+            file,
+            name: file.name,
+            title: baseTitle,
+            size: file.size,
+            status: 'pending', // pending | uploading | success | error
+            progress: 0,
+            error: null
+          };
+        });
+
+      return [...prev, ...newFiles];
+    });
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const updateFileTitle = (index, newTitle) => {
+    setFiles(prev => prev.map((f, i) => i === index ? { ...f, title: newTitle } : f));
+  };
+
+  const cleanBaseName = (name) => {
+    if (!name) return '';
+    return name.trim().replace(/\.[a-zA-Z0-9]{1,6}$/, '').trim().toLowerCase();
+  };
+
+  const getCollision = (rawTitle, currentIndex) => {
+    if (!rawTitle || !rawTitle.trim()) return null;
+    const cleanRaw = rawTitle.trim().toLowerCase();
+    const cleanBase = cleanBaseName(rawTitle);
+
+    // 1. Check against existing docs across all categories/folders
+    const matchDoc = existingDocs.find(d => {
+      const docRaw = (d.title || '').trim().toLowerCase();
+      const docBase = cleanBaseName(d.title);
+      return docRaw === cleanRaw || (cleanBase && docBase === cleanBase);
+    });
+
+    if (matchDoc) {
+      return {
+        type: 'existing',
+        message: `A document named "${matchDoc.title}" already exists in the "${matchDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`
+      };
+    }
+
+    // 2. Check against other files in the current upload queue
+    const queueMatch = files.find((f, idx) => {
+      if (idx === currentIndex) return false;
+      const otherRaw = (f.title || '').trim().toLowerCase();
+      const otherBase = cleanBaseName(f.title);
+      return otherRaw === cleanRaw || (cleanBase && otherBase === cleanBase);
+    });
+
+    if (queueMatch) {
+      return {
+        type: 'queue',
+        message: 'Another file in this upload list has the same name. Please make every file name unique.'
+      };
+    }
+
+    return null;
   };
 
   const removeFile = (index) => {
-    setFiles(prev => prev.filter((_, i) => i !== index));
+    setFiles(prev => {
+      const updated = prev.filter((_, i) => i !== index);
+      if (updated.length === 0 && fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return updated;
+    });
   };
 
   const handleUploadAll = async () => {
+    if (isUploading) return;
     if (files.length === 0) {
       setGeneralError('Please select at least one document to upload.');
       return;
@@ -72,6 +189,15 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
     if (!selectedCategory) {
       setGeneralError('Please choose a category.');
       return;
+    }
+
+    // Check for any duplicate titles across folders before starting
+    for (let i = 0; i < files.length; i++) {
+      const collision = getCollision(files[i].title, i);
+      if (collision) {
+        setGeneralError(collision.message);
+        return;
+      }
     }
 
     const cat = categories.find(c => c._id === selectedCategory);
@@ -85,6 +211,7 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
     setIsUploading(true);
     setGeneralError('');
 
+    let hadErrors = false;
     for (let i = 0; i < files.length; i++) {
       const item = files[i];
       if (item.status === 'success') continue;
@@ -92,13 +219,15 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
       setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'uploading', progress: 30 } : f));
 
       try {
+        const finalTitle = (item.title || '').trim() || item.name;
+
         // Normal upload for <= 10 MB
         if (item.file.size <= 10 * 1024 * 1024) {
           const formData = new FormData();
           formData.append('files', item.file);
           formData.append('categoryId', selectedCategory);
+          formData.append('title', finalTitle);
           if (expiryDate) formData.append('expiryDate', expiryDate);
-          if (nameOnDocument) formData.append('nameOnDocument', nameOnDocument);
 
           await api.upload('/api/docs', formData);
         } else {
@@ -107,12 +236,11 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
           const totalChunks = Math.ceil(item.file.size / chunkSize);
 
           const initRes = await api.post('/api/docs/upload/init', {
-            filename: item.file.name,
+            filename: finalTitle,
             totalSize: item.file.size,
             totalChunks,
             categoryId: selectedCategory,
-            expiryDate: expiryDate || undefined,
-            nameOnDocument: nameOnDocument || undefined
+            expiryDate: expiryDate || undefined
           });
 
           const uploadId = initRes.uploadId;
@@ -137,15 +265,19 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
 
         setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'success', progress: 100 } : f));
       } catch (err) {
+        hadErrors = true;
         setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'error', error: err.message } : f));
       }
     }
 
     setIsUploading(false);
-    if (onUploadSuccess) onUploadSuccess();
+    if (!hadErrors && onUploadSuccess) {
+      onUploadSuccess();
+    }
   };
 
   const allDone = files.length > 0 && files.every(f => f.status === 'success');
+  const hasCollisions = files.some((f, idx) => !!getCollision(f.title, idx));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-200">
@@ -182,51 +314,38 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
             </div>
           )}
 
-          {/* Form Options */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                Category Folder
-              </label>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-slate-900 dark:text-white text-xs outline-none focus:ring-2 focus:ring-brandBlue"
-              >
-                {categories.map(cat => (
-                  <option key={cat._id} value={cat._id}>
-                    {cat.isProtected ? '🔒 ' : '📁 '} {cat.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                Expiry Date (Optional)
-              </label>
-              <input
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-slate-900 dark:text-white text-xs outline-none focus:ring-2 focus:ring-brandBlue"
-              />
-            </div>
-          </div>
-
+          {/* Category Selector */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center justify-between">
-              <span>Name on Document (For Mismatch Check)</span>
-              <span className="text-[10px] text-brandBlue">Prevents placement rejections</span>
+            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
+              Select Category Folder *
             </label>
-            <input
-              type="text"
-              value={nameOnDocument}
-              onChange={(e) => setNameOnDocument(e.target.value)}
-              placeholder="e.g. Rahul Kumar (Leave blank if exact account name)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-slate-900 dark:text-white text-xs outline-none focus:ring-2 focus:ring-brandBlue"
-            />
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-slate-900 dark:text-white text-xs outline-none focus:ring-2 focus:ring-brandBlue font-medium"
+            >
+              {categories.map(cat => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.isProtected ? '🔒 ' : '📁 '} {cat.name}
+                </option>
+              ))}
+            </select>
           </div>
+
+          {/* Hidden File Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0) {
+                handleFileSelect(e.target.files);
+              }
+              e.target.value = '';
+            }}
+          />
 
           {/* Drag & Drop Area */}
           <div
@@ -236,79 +355,109 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
               e.preventDefault();
               if (e.dataTransfer.files) handleFileSelect(e.dataTransfer.files);
             }}
-            className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brandBlue rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/50 dark:bg-slate-900/30"
+            className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brandBlue rounded-2xl p-5 text-center cursor-pointer transition-colors bg-slate-50/50 dark:bg-slate-900/30"
           >
-            <Upload className="w-8 h-8 text-brandBlue mx-auto mb-2 opacity-80" />
+            <Upload className="w-7 h-7 text-brandBlue mx-auto mb-1.5 opacity-80" />
             <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              Click to select or drag and drop documents
+              Click to choose file(s) or drag and drop here
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Supports bulk upload & resumable chunking for files over 10 MB
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              PDF, JPG, PNG, DOCX, ZIP (Up to 50 MB each)
             </p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => e.target.files && handleFileSelect(e.target.files)}
-            />
           </div>
 
-          {/* File Queue List */}
+          {/* File Queue List with Clear Titles */}
           {files.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-400">
-                Selected Files ({files.length})
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+                <span>Selected Documents ({files.length})</span>
+                <span className="text-[11px] text-brandBlue font-medium">Verify or edit document names below</span>
               </div>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                {files.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900/80 border border-lightBorder dark:border-darkBorder flex items-center justify-between text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <File className="w-4 h-4 text-brandBlue flex-shrink-0" />
-                      <div className="truncate flex-1">
-                        <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                          {item.name}
-                        </p>
-                        <p className="text-[10px] text-slate-400">
-                          {formatBytes(item.size)}
-                        </p>
-                      </div>
-                    </div>
+              <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                {files.map((item, idx) => {
+                  const collision = getCollision(item.title, idx);
 
-                    <div className="flex items-center gap-2">
-                      {item.status === 'uploading' && (
-                        <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-brandBlue transition-all"
-                            style={{ width: `${item.progress}%` }}
-                          />
+                  return (
+                      <div
+                        key={idx}
+                        className={`p-3 rounded-xl bg-slate-100 dark:bg-slate-900/80 border flex flex-col gap-1.5 transition-colors ${
+                          collision ? 'border-rose-500/60 bg-rose-500/5' : 'border-lightBorder dark:border-darkBorder'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                            <File className="w-3.5 h-3.5 text-brandBlue flex-shrink-0" />
+                            <span>Document Name / Title:</span>
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-slate-400">
+                              {formatBytes(item.size)}
+                            </span>
+                            {item.status === 'pending' && (
+                              <button
+                                onClick={() => removeFile(idx)}
+                                className="p-1 text-slate-400 hover:text-rose-500 rounded"
+                                title="Remove from queue"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {item.status === 'success' && (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            )}
+                            {item.status === 'error' && (
+                              <span className="text-rose-500 text-[10px] font-semibold">Failed</span>
+                            )}
+                          </div>
                         </div>
-                      )}
-                      {item.status === 'success' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      )}
-                      {item.status === 'error' && (
-                        <span className="text-rose-500 text-[10px] truncate max-w-[80px]">
-                          Failed
-                        </span>
-                      )}
-                      {item.status === 'pending' && (
-                        <button
-                          onClick={() => removeFile(idx)}
-                          className="p-1 text-slate-400 hover:text-rose-500"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+
+                        <input
+                          type="text"
+                          value={item.title || ''}
+                          onChange={(e) => updateFileTitle(idx, e.target.value)}
+                          placeholder="e.g. 10th Marksheet, Aadhar Card, Resume"
+                          className={`w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border text-slate-900 dark:text-white text-xs outline-none font-medium shadow-sm transition-colors ${
+                            collision
+                              ? 'border-rose-500 focus:ring-1 focus:ring-rose-500'
+                              : 'border-lightBorder dark:border-darkBorder focus:ring-1 focus:ring-brandBlue'
+                          }`}
+                        />
+
+                        {collision && (
+                          <p className="text-[11px] text-rose-500 font-medium flex items-center gap-1 mt-0.5">
+                            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                            <span>{collision.message}</span>
+                          </p>
+                        )}
+
+                        {item.status === 'uploading' && (
+                          <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1">
+                            <div
+                              className="h-full bg-brandBlue transition-all duration-200"
+                              style={{ width: `${item.progress}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           )}
+
+          {/* Optional Document Expiry Date */}
+          <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-lightBorder dark:border-darkBorder/60">
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center justify-between">
+              <span>Document Expiry Date (Optional)</span>
+              <span className="text-[10px] text-slate-400 font-normal">Leave blank if valid indefinitely</span>
+            </label>
+            <input
+              type="date"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-lightBorder dark:border-darkBorder text-slate-900 dark:text-white text-xs outline-none focus:ring-1 focus:ring-brandBlue font-medium"
+            />
+          </div>
         </div>
 
         {/* Footer Actions */}
@@ -322,8 +471,9 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
           {!allDone && (
             <button
               onClick={handleUploadAll}
-              disabled={isUploading || files.length === 0}
-              className="px-5 py-2 rounded-xl text-xs font-semibold bg-brandBlue hover:bg-brandBlueHover text-white shadow-md shadow-brandBlue/30 transition-all flex items-center gap-2 disabled:opacity-50"
+              disabled={isUploading || files.length === 0 || hasCollisions}
+              title={hasCollisions ? "Resolve duplicate names before uploading" : undefined}
+              className="px-5 py-2 rounded-xl text-xs font-semibold bg-brandBlue hover:bg-brandBlueHover text-white shadow-md shadow-brandBlue/30 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUploading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
               <span>{isUploading ? 'Uploading...' : `Upload ${files.length} File(s)`}</span>

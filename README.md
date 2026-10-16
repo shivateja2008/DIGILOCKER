@@ -24,13 +24,10 @@
 |  - Documents      |  |  ✓ Core categories uploaded |  |  420 MB of 5120 MB     |  |
 |  - Personal Info  |  |  • 1 Name variation found   |  |  [ Upgrade Plan ]      |  |
 |  - File Tools     |  +-----------------------------+  +------------------------+  |
-|  - Opportunity    |                                                               |
-|    Packs          |  FOLDERS & LOCKERS:                                           |
-|  - Eligibility    |  [📁 Identity]  [📁 Academic]  [📁 Certificates]  [🔒 Vault]  |
-|  - Share Links    |                                                               |
-|  - Activity Log   |  RECENT UPLOADS:                                              |
-|                   |  • B.Tech Degree Certificate.pdf  [🔒 Locked]                 |
-|  - Settings       |  • College ID Front.jpg          [✨ Redact] [🔗 Share]      |
+|  - Share Links    |  FOLDERS & LOCKERS:                                           |
+|  - Activity Log   |  [📁 Identity]  [📁 Academic]  [📁 Certificates]  [🔒 Vault]  |
+|                   |                                                               |
+|  - Settings       |  RECENT UPLOADS:                                              |
 |  - Logout         |  • Resume_2026.pdf               [👁️ View]   [⬇️ Download]   |
 +-------------------+---------------------------------------------------------------+
 ```
@@ -72,28 +69,22 @@
 - **Image Compressor**: Shrink photos and signatures to **&lt; 50 KB, &lt; 100 KB, or &lt; 200 KB** to pass strict government and exam portal requirements.
 - **1-Click Locker Save**: Save converted files directly to any category in the locker.
 
-### 6. 💼 Opportunity Packs & Missing-Document Detector
-- **Target Goals**: *Internship*, *Scholarship*, *Passport Application*, *Hostel Admission*, *Higher Studies*.
-- **Instant Dossier Checklist**: Compares your uploads against required documents with progress percentage.
-- **Actionable Tips**: Detailed guidance on where and how to obtain missing documents (e.g., bonafide certificate from T&P cell).
-- **1-Click Bundle Export**: Export all ready documents into a single **ZIP Archive** or combined **Share Link**.
-
-### 7. 🎯 Placement Readiness Index (Health Score & Eligibility)
+### 6. 🎯 Placement Readiness Index (Health Score & Eligibility)
 - **Document Health Score (0-100)**: Evaluates core uploads, expiring credentials, duplicates, and name mismatches.
 - **Top 3 Actionable Recommendations**: Instant guidance on how to boost readiness.
 - **Name Mismatch Detector**: Flags discrepancies between account name and document names (e.g., *"Rahul K"* vs *"Rahul Kumar"*) before campus interviews.
 - **Eligibility Checker**: Evaluates aggregate percentage, active backlogs, graduation year, and degree against recruiter cutoffs.
 
-### 8. 💳 Storage Plans & Quota Management (Razorpay Integration)
+### 7. 💳 Storage Plans & Quota Management (Razorpay Integration)
 - **Tier Configuration (`plans.config.json`)**:
   - **Free Tier**: 1 GB storage (lifetime free).
-  - **Student Plus**: 5 GB storage (₹49/month or ₹499/year).
-  - **Campus Pro**: 20 GB storage (₹149/month or ₹1499/year).
+  - **Student Plus**: 5 GB storage (₹49/year).
+  - **Campus Pro**: 20 GB storage (₹149/year).
 - **Server Quota Enforcement**: Blocks uploads that exceed plan storage with warning badges at 80% and 95%.
 - **Free Up Space Helper**: Identifies largest files, SHA-256 duplicate copies, and trash items.
 - **Razorpay Payment Verification**: Server-side HMAC-SHA256 signature verification and downloadable invoice receipts.
 
-### 9. 🌐 Multilingual & Adaptive Dark Theme
+### 8. 🌐 Multilingual & Adaptive Dark Theme
 - **Complete Translations**: English, हिन्दी (Hindi), and తెలుగు (Telugu).
 - **High-Contrast Dark Theme**: Pure `#04060d` background, deep navy cards `#0a1124`, electric blue accent `#2f6bff`, and soft light mode.
 
@@ -113,8 +104,7 @@ digilocker/
 ├── server/
 │   ├── server.js                  # Express entrypoint & SPA static asset server
 │   ├── config/
-│   │   ├── plans.config.json      # Storage plans, quotas, and pricing
-│   │   └── packs.config.json      # Opportunity pack checklists and tips
+│   │   └── plans.config.json      # Storage plans, quotas, and pricing
 │   ├── db/
 │   │   ├── jsonStore.js           # Atomic JSON database engine (zero external dependencies)
 │   │   └── index.js               # Collection exports and default category seeder
@@ -137,7 +127,6 @@ digilocker/
 │       ├── storage.routes.js      # Quota metrics, breakdown, duplicates, trash
 │       ├── billing.routes.js      # Plans, Razorpay order/verify, receipts
 │       ├── personalInfo.routes.js # Masked credentials label-value entries
-│       ├── packs.routes.js        # Opportunity packs status and ZIP bundling
 │       ├── health.routes.js       # Health score and name mismatch check
 │       ├── eligibility.routes.js  # Criteria eligibility evaluation
 │       ├── log.routes.js          # Security audit logs
@@ -176,7 +165,6 @@ digilocker/
         │   ├── DocumentsPage.jsx  # Folders, previews, move, and trash bin
         │   ├── PersonalInfoPage.jsx # Masked credentials with show/hide
         │   ├── FileToolsPage.jsx  # Images to PDF, format convert, compressor
-        │   ├── OpportunityPacksPage.jsx # Pack checklists and ZIP bundle export
         │   ├── EligibilityPage.jsx# Placement cutoffs checker
         │   ├── ShareLinksPage.jsx # Active share links and revocation
         │   ├── ActivityLogPage.jsx# Full security audit log
@@ -286,7 +274,6 @@ Open **[http://localhost:5173](http://localhost:5173)** in your browser!
 | **Redact & Watermark Studio** | ✅ Built-in pixel-burn canvas redaction & diagonal watermark | ❌ None (Requires 3rd party paid tools) |
 | **Server-Enforced Vault** | ✅ Dedicated secondary password & token validation | ❌ None (Account password opens everything) |
 | **Placement Readiness Score** | ✅ 0-100 Health Score & name mismatch detection | ❌ None |
-| **Opportunity Packs** | ✅ 1-click dossier bundles (ZIP/Share) for internships | ❌ Manual folder zipping |
 | **Expiring Share Links** | ✅ 24-hour read-only self-expiring public links | ❌ Permanent sharing unless manually revoked |
 | **Exam Image Compressor** | ✅ Shrink photos to &lt; 200 KB directly in browser | ❌ None |
 

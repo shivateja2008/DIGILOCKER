@@ -5,7 +5,6 @@ import {
   FolderLock,
   UserCheck,
   Wrench,
-  Briefcase,
   Share2,
   History,
   User,
@@ -41,7 +40,6 @@ export default function Sidebar({ isOpen, onClose, onLogoutClick }) {
     { to: '/documents', icon: FolderLock, label: t('documents') },
     { to: '/personal-info', icon: UserCheck, label: t('personalInfo') },
     { to: '/file-tools', icon: Wrench, label: t('fileTools') },
-    { to: '/opportunity-packs', icon: Briefcase, label: t('opportunityPacks') },
     { to: '/share-links', icon: Share2, label: t('shareLinks') },
     { to: '/activity-log', icon: History, label: t('activityLog') },
   ];

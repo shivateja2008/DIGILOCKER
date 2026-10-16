@@ -15,6 +15,7 @@ const {
   readFile,
   deleteFile
 } = require('../services/storageService');
+const { calculateHash } = require('../services/cryptoService');
 
 // Helper to determine human-readable file type
 function getFileGroup(mimeType) {
@@ -24,6 +25,11 @@ function getFileGroup(mimeType) {
   if (mimeType.includes('video')) return 'Video';
   if (mimeType.includes('zip')) return 'Archive';
   return 'Other';
+}
+
+function getBaseDocTitle(title) {
+  if (!title) return '';
+  return title.trim().replace(/\.[a-zA-Z0-9]{1,6}$/, '').trim().toLowerCase();
 }
 
 // 1. GET ALL DOCUMENTS (With search, filter, trash, vault protection)
@@ -44,7 +50,7 @@ router.get('/', requireAuth, optionalVaultToken, async (req, res) => {
       query.isTrash = { $ne: true };
     }
 
-    if (categoryId) {
+    if (categoryId && categoryId !== 'all') {
       query.categoryId = categoryId;
     }
 
@@ -88,6 +94,37 @@ router.get('/', requireAuth, optionalVaultToken, async (req, res) => {
   }
 });
 
+// Helper to generate a unique title across the user's documents so different files never save with identical names
+async function getUniqueDocTitle(userId, baseTitle, excludeDocId = null) {
+  const existingDocs = await Documents.find({
+    userId,
+    isTrash: { $ne: true }
+  });
+  const existingTitles = new Set(
+    existingDocs
+      .filter(d => !excludeDocId || d._id !== excludeDocId)
+      .map(d => (d.title || '').trim().toLowerCase())
+  );
+
+  const trimmedBase = (baseTitle || 'Document').trim();
+  if (!existingTitles.has(trimmedBase.toLowerCase())) {
+    return trimmedBase;
+  }
+
+  // Parse name and extension
+  const ext = path.extname(trimmedBase);
+  const nameWithoutExt = ext ? path.basename(trimmedBase, ext) : trimmedBase;
+
+  let counter = 1;
+  let candidate = ext ? `${nameWithoutExt} (${counter})${ext}` : `${nameWithoutExt} (${counter})`;
+  while (existingTitles.has(candidate.toLowerCase())) {
+    counter++;
+    candidate = ext ? `${nameWithoutExt} (${counter})${ext}` : `${nameWithoutExt} (${counter})`;
+  }
+
+  return candidate;
+}
+
 // 2. UPLOAD SINGLE OR MULTIPLE DOCUMENTS
 router.post('/', requireAuth, optionalVaultToken, upload.array('files', 10), async (req, res) => {
   try {
@@ -95,7 +132,7 @@ router.post('/', requireAuth, optionalVaultToken, upload.array('files', 10), asy
       return res.status(400).json({ success: false, message: 'No files provided for upload' });
     }
 
-    const { categoryId, expiryDate, nameOnDocument, title } = req.body;
+    const { categoryId, expiryDate, nameOnDocument, title, titles } = req.body;
     if (!categoryId) {
       return res.status(400).json({ success: false, message: 'Document category is required' });
     }
@@ -123,7 +160,54 @@ router.post('/', requireAuth, optionalVaultToken, upload.array('files', 10), asy
 
     for (let i = 0; i < req.files.length; i++) {
       const file = req.files[i];
-      const customTitle = (req.files.length === 1 && title) ? title.trim() : file.originalname;
+
+      let rawTitle = file.originalname;
+      if (Array.isArray(titles) && titles[i] && titles[i].trim()) {
+        rawTitle = titles[i].trim();
+      } else if (title && title.trim()) {
+        rawTitle = req.files.length === 1 ? title.trim() : `${title.trim()} (${i + 1})`;
+      }
+
+      const fileHash = calculateHash(file.buffer);
+
+      // 1. Strict duplicate content check across ALL folders
+      const existingHashDoc = await Documents.findOne({
+        userId: req.userId,
+        hash: fileHash,
+        isTrash: { $ne: true }
+      });
+
+      if (existingHashDoc) {
+        return res.status(409).json({
+          success: false,
+          message: `This file is already uploaded in the "${existingHashDoc.categoryName}" folder as "${existingHashDoc.title}". Duplicate files cannot be created.`,
+          code: 'DUPLICATE_FILE'
+        });
+      }
+
+      // 2. Strict duplicate title/name check across ALL folders
+      const allActiveDocs = await Documents.find({
+        userId: req.userId,
+        isTrash: { $ne: true }
+      });
+
+      const normalizedTitle = rawTitle.trim().toLowerCase();
+      const baseRawTitle = getBaseDocTitle(rawTitle);
+      const duplicateTitleDoc = allActiveDocs.find(d => {
+        const dNorm = (d.title || '').trim().toLowerCase();
+        const dBase = getBaseDocTitle(d.title);
+        return dNorm === normalizedTitle || (baseRawTitle && dBase === baseRawTitle);
+      });
+
+      if (duplicateTitleDoc) {
+        return res.status(409).json({
+          success: false,
+          message: `A document named "${duplicateTitleDoc.title}" already exists in the "${duplicateTitleDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`,
+          code: 'DUPLICATE_TITLE'
+        });
+      }
+
+      const customTitle = rawTitle.trim();
 
       const fileData = await saveFile({
         buffer: file.buffer,
@@ -222,10 +306,11 @@ router.get('/:id/file', requireAuth, optionalVaultToken, async (req, res) => {
     );
 
     const isDownload = req.query.download === 'true';
-    res.setHeader('Content-Type', doc.mimeType);
+    res.setHeader('Content-Type', doc.mimeType || 'application/octet-stream');
+    const safeFilename = (doc.originalName || doc.title || 'document').replace(/["\r\n]/g, '_');
     res.setHeader(
       'Content-Disposition',
-      `${isDownload ? 'attachment' : 'inline'}; filename="${encodeURIComponent(doc.originalName)}"`
+      `${isDownload ? 'attachment' : 'inline'}; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(doc.originalName || doc.title || 'document')}`
     );
     res.setHeader('Content-Length', fileBuffer.length);
 
@@ -256,7 +341,29 @@ router.put('/:id', requireAuth, optionalVaultToken, async (req, res) => {
     const { title, categoryId, expiryDate, nameOnDocument, isPinned } = req.body;
     const updates = {};
 
-    if (title && title.trim()) updates.title = title.trim();
+    if (title && title.trim()) {
+      const cleanTitle = title.trim();
+      const normalizedTitle = cleanTitle.toLowerCase();
+      const baseTitle = getBaseDocTitle(cleanTitle);
+      const allActiveDocs = await Documents.find({
+        userId: req.userId,
+        isTrash: { $ne: true }
+      });
+      const duplicateDoc = allActiveDocs.find(d => {
+        if (d._id === doc._id) return false;
+        const dNorm = (d.title || '').trim().toLowerCase();
+        const dBase = getBaseDocTitle(d.title);
+        return dNorm === normalizedTitle || (baseTitle && dBase === baseTitle);
+      });
+      if (duplicateDoc) {
+        return res.status(409).json({
+          success: false,
+          message: `A document named "${duplicateDoc.title}" already exists in the "${duplicateDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`,
+          code: 'DUPLICATE_TITLE'
+        });
+      }
+      updates.title = cleanTitle;
+    }
     if (nameOnDocument !== undefined) updates.nameOnDocument = nameOnDocument.trim();
     if (expiryDate !== undefined) updates.expiryDate = expiryDate ? new Date(expiryDate).toISOString() : null;
     if (isPinned !== undefined) updates.isPinned = !!isPinned;
@@ -384,6 +491,26 @@ router.post('/upload/init', requireAuth, optionalVaultToken, async (req, res) =>
       return res.status(403).json({ success: false, message: 'Unlock vault first', code: 'VAULT_LOCKED' });
     }
 
+    // Check if filename already exists across ALL folders
+    const allActiveDocs = await Documents.find({
+      userId: req.userId,
+      isTrash: { $ne: true }
+    });
+    const normalizedFilename = filename.trim().toLowerCase();
+    const baseFilename = getBaseDocTitle(filename);
+    const duplicateTitleDoc = allActiveDocs.find(d => {
+      const dNorm = (d.title || '').trim().toLowerCase();
+      const dBase = getBaseDocTitle(d.title);
+      return dNorm === normalizedFilename || (baseFilename && dBase === baseFilename);
+    });
+    if (duplicateTitleDoc) {
+      return res.status(409).json({
+        success: false,
+        message: `A document named "${duplicateTitleDoc.title}" already exists in the "${duplicateTitleDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`,
+        code: 'DUPLICATE_TITLE'
+      });
+    }
+
     // Quota validation
     await checkStorageQuota(req.userId, Number(totalSize));
 
@@ -470,6 +597,52 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
     }
 
     const fullBuffer = Buffer.concat(buffers);
+    const fileHash = calculateHash(fullBuffer);
+
+    // Check if document with identical hash already exists anywhere in locker
+    const existingDoc = await Documents.findOne({
+      userId: req.userId,
+      hash: fileHash,
+      isTrash: { $ne: true }
+    });
+
+    if (existingDoc) {
+      try {
+        fs.rmSync(sessionDir, { recursive: true, force: true });
+        await UploadChunks.findByIdAndDelete(uploadId);
+      } catch (cleanupErr) {
+        console.warn('[ChunkCleanup] Failed to remove chunks:', cleanupErr.message);
+      }
+      return res.status(409).json({
+        success: false,
+        message: `This file is already uploaded in the "${existingDoc.categoryName}" folder as "${existingDoc.title}". Duplicate files cannot be created.`,
+        code: 'DUPLICATE_FILE'
+      });
+    }
+
+    // Check if title already exists across ALL folders
+    const allActiveDocs = await Documents.find({
+      userId: req.userId,
+      isTrash: { $ne: true }
+    });
+    const normalizedTitle = session.filename.trim().toLowerCase();
+    const duplicateTitleDoc = allActiveDocs.find(
+      d => (d.title || '').trim().toLowerCase() === normalizedTitle
+    );
+
+    if (duplicateTitleDoc) {
+      try {
+        fs.rmSync(sessionDir, { recursive: true, force: true });
+        await UploadChunks.findByIdAndDelete(uploadId);
+      } catch (cleanupErr) {
+        console.warn('[ChunkCleanup] Failed to remove chunks:', cleanupErr.message);
+      }
+      return res.status(409).json({
+        success: false,
+        message: `A document named "${session.filename.trim()}" already exists in the "${duplicateTitleDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`,
+        code: 'DUPLICATE_TITLE'
+      });
+    }
 
     const fileData = await saveFile({
       buffer: fullBuffer,
@@ -479,11 +652,13 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
       vaultPassword: req.vault?.vaultPassword || null
     });
 
+    const uniqueTitle = session.filename.trim();
+
     const docRecord = await Documents.create({
       userId: req.userId,
       categoryId: session.categoryId,
       categoryName: category?.name || 'Other',
-      title: session.filename,
+      title: uniqueTitle,
       originalName: fileData.originalName,
       storedFilename: fileData.storedFilename,
       mimeType: fileData.mimeType,

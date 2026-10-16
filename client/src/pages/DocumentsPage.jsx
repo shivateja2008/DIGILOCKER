@@ -31,6 +31,8 @@ import UploadModal from '../components/UploadModal';
 import RedactEditorModal from '../components/RedactEditorModal';
 import ShareModal from '../components/ShareModal';
 import ConfirmModal from '../components/ConfirmModal';
+import DocumentPreviewModal from '../components/DocumentPreviewModal';
+import { downloadDocument } from '../utils/fileHelpers';
 import { formatBytes, formatDate } from '../utils/helpers';
 
 export default function DocumentsPage() {
@@ -54,6 +56,10 @@ export default function DocumentsPage() {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [moveDoc, setMoveDoc] = useState(null);
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
+  const [renamingDoc, setRenamingDoc] = useState(null);
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newHolderName, setNewHolderName] = useState('');
+  const [renameError, setRenameError] = useState('');
 
   // Category Management Modals
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -99,6 +105,21 @@ export default function DocumentsPage() {
   }, [activeCategoryParam, searchQuery, isTrashView, isUnlocked]);
 
   // Document Actions
+  const handleRenameDocument = async (e) => {
+    e.preventDefault();
+    if (!renamingDoc || !newDocTitle.trim()) return;
+    setRenameError('');
+    try {
+      await api.put(`/api/docs/${renamingDoc._id}`, {
+        title: newDocTitle.trim()
+      });
+      setRenamingDoc(null);
+      fetchDocuments();
+    } catch (err) {
+      setRenameError(err.message || 'Error renaming document');
+    }
+  };
+
   const handlePin = async (docId, currentPin) => {
     try {
       await api.put(`/api/docs/${docId}`, { isPinned: !currentPin });
@@ -456,11 +477,6 @@ export default function DocumentsPage() {
                     </div>
                   )}
 
-                  {doc.nameOnDocument && (
-                    <p className="text-[11px] text-slate-400 truncate mb-1">
-                      Name: <span className="font-semibold text-slate-300">{doc.nameOnDocument}</span>
-                    </p>
-                  )}
                 </div>
 
                 {/* Card Actions Footer */}
@@ -494,18 +510,18 @@ export default function DocumentsPage() {
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => setPreviewDoc(doc)}
-                          className="p-1.5 rounded-lg hover:text-brandBlue hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="p-1.5 rounded-lg hover:text-brandBlue hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                           title="Preview Document"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <a
-                          href={`/api/docs/${doc._id}/file?download=true`}
-                          className="p-1.5 rounded-lg hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          title="Download"
+                        <button
+                          onClick={() => downloadDocument(doc)}
+                          className="p-1.5 rounded-lg hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          title="Download Document"
                         >
                           <Download className="w-4 h-4" />
-                        </a>
+                        </button>
                         <button
                           onClick={() => setShareDoc(doc)}
                           className="p-1.5 rounded-lg hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -525,6 +541,18 @@ export default function DocumentsPage() {
                       </div>
 
                       <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            setRenamingDoc(doc);
+                            setNewDocTitle(doc.title);
+                            setNewHolderName(doc.nameOnDocument || '');
+                            setRenameError('');
+                          }}
+                          className="p-1.5 rounded-lg hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          title="Rename Document"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => setMoveDoc(doc)}
                           className="p-1.5 rounded-lg hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -558,61 +586,12 @@ export default function DocumentsPage() {
 
       {/* IN-BROWSER PREVIEW MODAL */}
       {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="w-full max-w-4xl h-[88vh] bg-lightCard dark:bg-darkCard border border-lightBorder dark:border-darkBorder rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-5 py-3 border-b border-lightBorder dark:border-darkBorder flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                {previewDoc.title}
-              </h3>
-              <div className="flex items-center gap-2">
-                <a
-                  href={`/api/docs/${previewDoc._id}/file?download=true`}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brandBlue text-white hover:bg-brandBlueHover"
-                >
-                  Download
-                </a>
-                <button
-                  onClick={() => setPreviewDoc(null)}
-                  className="p-1 text-slate-400 hover:text-slate-200"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 bg-slate-950 flex items-center justify-center p-2 overflow-auto">
-              {previewDoc.mimeType?.includes('image') ? (
-                <img
-                  src={`/api/docs/${previewDoc._id}/file`}
-                  alt={previewDoc.title}
-                  className="max-w-full max-h-full object-contain rounded"
-                />
-              ) : previewDoc.mimeType?.includes('pdf') ? (
-                <iframe
-                  src={`/api/docs/${previewDoc._id}/file`}
-                  className="w-full h-full border-none rounded"
-                  title="PDF Preview"
-                />
-              ) : previewDoc.mimeType?.includes('video') ? (
-                <video
-                  controls
-                  src={`/api/docs/${previewDoc._id}/file`}
-                  className="max-w-full max-h-full rounded"
-                />
-              ) : (
-                <div className="text-center p-8 text-slate-400">
-                  <p className="mb-2">Preview not supported for this file format.</p>
-                  <a
-                    href={`/api/docs/${previewDoc._id}/file?download=true`}
-                    className="text-brandBlue underline text-xs"
-                  >
-                    Download to view
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <DocumentPreviewModal
+          doc={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+          onShare={(d) => setShareDoc(d)}
+          onUnlockVault={() => requestUnlock()}
+        />
       )}
 
       {/* MOVE FOLDER MODAL */}
@@ -780,6 +759,61 @@ export default function DocumentsPage() {
           document={shareDoc}
           onClose={() => setShareDoc(null)}
         />
+      )}
+
+      {/* Rename Document Modal */}
+      {renamingDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-150">
+          <div className="w-full max-w-sm bg-lightCard dark:bg-darkCard border border-lightBorder dark:border-darkBorder rounded-2xl p-6 shadow-2xl">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+              <Edit2 className="w-4 h-4 text-brandBlue" />
+              <span>Rename Document</span>
+            </h3>
+            <p className="text-xs text-slate-400 mb-4">
+              Update the display name or holder info for this file:
+            </p>
+
+            {renameError && (
+              <div className="p-2.5 mb-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <span>{renameError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleRenameDocument} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                  Document Title / Display Name *
+                </label>
+                <input
+                  type="text"
+                  value={newDocTitle}
+                  onChange={(e) => setNewDocTitle(e.target.value)}
+                  placeholder="e.g. 10th Marksheet, Aadhar Card, Resume"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-slate-900 dark:text-white text-xs outline-none focus:ring-2 focus:ring-brandBlue font-medium"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-lightBorder dark:border-darkBorder/60">
+                <button
+                  type="button"
+                  onClick={() => setRenamingDoc(null)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newDocTitle.trim()}
+                  className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-brandBlue text-white hover:bg-brandBlueHover disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

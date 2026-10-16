@@ -31,6 +31,8 @@ import StorageMeter from '../components/StorageMeter';
 import UploadModal from '../components/UploadModal';
 import RedactEditorModal from '../components/RedactEditorModal';
 import ShareModal from '../components/ShareModal';
+import DocumentPreviewModal from '../components/DocumentPreviewModal';
+import { downloadDocument } from '../utils/fileHelpers';
 import { formatBytes, formatDate } from '../utils/helpers';
 
 export default function DashboardPage() {
@@ -50,6 +52,7 @@ export default function DashboardPage() {
   const [selectedCategoryForUpload, setSelectedCategoryForUpload] = useState(null);
   const [redactDoc, setRedactDoc] = useState(null);
   const [shareDoc, setShareDoc] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [isFreeUpOpen, setIsFreeUpOpen] = useState(false);
   const [largeFiles, setLargeFiles] = useState([]);
   const [duplicates, setDuplicates] = useState([]);
@@ -329,9 +332,9 @@ export default function DashboardPage() {
                     ) : (
                       <div className="flex items-center gap-2 w-full justify-between">
                         <button
-                          onClick={() => window.open(`/api/docs/${doc._id}/file`, '_blank')}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-brandBlue hover:bg-slate-100 dark:hover:bg-slate-800"
-                          title="View"
+                          onClick={() => setPreviewDoc(doc)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-brandBlue hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          title="Preview Document"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -347,17 +350,17 @@ export default function DashboardPage() {
                         <button
                           onClick={() => setShareDoc(doc)}
                           className="p-1.5 rounded-lg text-blue-500 hover:bg-blue-500/10"
-                          title="Create 24h Share Link"
+                          title="Share Document"
                         >
                           <Share2 className="w-4 h-4" />
                         </button>
-                        <a
-                          href={`/api/docs/${doc._id}/file?download=true`}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          title="Download"
+                        <button
+                          onClick={() => downloadDocument(doc)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          title="Download Document"
                         >
                           <Download className="w-4 h-4" />
-                        </a>
+                        </button>
                       </div>
                     )}
                   </div>
@@ -494,6 +497,16 @@ export default function DashboardPage() {
           isOpen={!!shareDoc}
           document={shareDoc}
           onClose={() => setShareDoc(null)}
+        />
+      )}
+
+      {/* Document Preview Modal */}
+      {previewDoc && (
+        <DocumentPreviewModal
+          doc={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+          onShare={(d) => setShareDoc(d)}
+          onUnlockVault={() => requestUnlock()}
         />
       )}
     </div>

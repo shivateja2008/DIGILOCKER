@@ -6,11 +6,11 @@
   "scripts": {
     "start": "node server/server.js",
     "server": "node server/server.js",
-    "client": "npm.cmd run dev --prefix client",
-    "build:client": "npm.cmd run build --prefix client",
-    "build": "npm.cmd run build --prefix client",
-    "install:all": "npm.cmd install && npm.cmd install --prefix client",
-    "dev": "concurrently -k \"node server/server.js\" \"npm.cmd run dev --prefix client\""
+    "client": "npm run dev --prefix client",
+    "build:client": "npm run build --prefix client",
+    "build": "npm run build --prefix client",
+    "install:all": "npm install && npm install --prefix client",
+    "dev": "concurrently -k \"node server/server.js\" \"npm run dev --prefix client\""
   },
   "keywords": [
     "digital-locker",

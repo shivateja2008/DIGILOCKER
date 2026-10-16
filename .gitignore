@@ -7,3 +7,13 @@ client/node_modules/
 .DS_Store
 *.log
 .vercel/
+# Local editor and deployment files
+*.swp
+.vercel/
+
+# Temporary editor files
+*.swp
+*.swo
+*.swp
+
+client/.env.swp

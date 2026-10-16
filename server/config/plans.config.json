@@ -7,10 +7,10 @@
       "storageMB": 1024,
       "storageGB": 1,
       "price": {
-        "monthly": 0,
         "yearly": 0,
         "currency": "INR",
-        "symbol": "₹"
+        "symbol": "₹",
+        "period": "lifetime"
       },
       "features": [
         "1 GB Secure Cloud Storage",
@@ -29,21 +29,21 @@
       "storageMB": 5120,
       "storageGB": 5,
       "price": {
-        "monthly": 49,
-        "yearly": 499,
+        "yearly": 49,
         "currency": "INR",
-        "symbol": "₹"
+        "symbol": "₹",
+        "period": "year"
       },
       "features": [
         "5 GB High-Speed Storage",
         "AES-256 Encrypted Vault",
         "Unlimited Redact & Watermark Studio",
-        "Opportunity Pack Bundling (ZIP / Link)",
+        "Bulk Download & Dossier Export (ZIP / Link)",
         "Chunked Resumable Uploads (50MB+)",
         "Priority Expiry Alerts (Email + SMS)"
       ],
       "popular": true,
-      "note": "Placeholder pricing for hackathon demo"
+      "note": "Annual student subscription (₹49/year)"
     },
     {
       "id": "pro",
@@ -52,10 +52,10 @@
       "storageMB": 20480,
       "storageGB": 20,
       "price": {
-        "monthly": 149,
-        "yearly": 1499,
+        "yearly": 149,
         "currency": "INR",
-        "symbol": "₹"
+        "symbol": "₹",
+        "period": "year"
       },
       "features": [
         "20 GB Ultra Storage for Projects & Videos",
@@ -66,7 +66,9 @@
         "Dedicated Student Concierge Support"
       ],
       "popular": false,
-      "note": "Placeholder pricing for hackathon demo"
+      "note": "Annual student subscription (₹149/year)"
     }
   ]
 }
+
+

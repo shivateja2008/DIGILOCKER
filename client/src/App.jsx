@@ -15,7 +15,6 @@ import DashboardPage from './pages/DashboardPage';
 import DocumentsPage from './pages/DocumentsPage';
 import PersonalInfoPage from './pages/PersonalInfoPage';
 import FileToolsPage from './pages/FileToolsPage';
-import OpportunityPacksPage from './pages/OpportunityPacksPage';
 import ShareLinksPage from './pages/ShareLinksPage';
 import ActivityLogPage from './pages/ActivityLogPage';
 import ProfilePage from './pages/ProfilePage';
@@ -48,7 +47,6 @@ function ProtectedLayout() {
       case '/documents': return 'Documents & Folders';
       case '/personal-info': return 'Personal Credentials';
       case '/file-tools': return 'File Tools & Converter';
-      case '/opportunity-packs': return 'Opportunity Packs';
       case '/share-links': return 'Share Links';
       case '/activity-log': return 'Activity Audit Log';
       case '/profile': return 'Student Profile';
@@ -81,7 +79,7 @@ function ProtectedLayout() {
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/personal-info" element={<PersonalInfoPage />} />
             <Route path="/file-tools" element={<FileToolsPage />} />
-            <Route path="/opportunity-packs" element={<OpportunityPacksPage />} />
+            <Route path="/opportunity-packs" element={<Navigate to="/" replace />} />
             <Route path="/eligibility" element={<Navigate to="/" replace />} />
             <Route path="/eligibility-check" element={<Navigate to="/" replace />} />
             <Route path="/eligibility-checker" element={<Navigate to="/" replace />} />

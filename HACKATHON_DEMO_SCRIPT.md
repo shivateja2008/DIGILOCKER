@@ -46,14 +46,11 @@
    - Select expiration (`24 Hours`) and click **"Generate Read-Only Link"**.
    - Copy the public share link and open it in an Incognito tab (`/s/:token`). Show the clean read-only viewer with the verified student badge!
 
-#### ⏱️ 1:20 - 1:40 | Opportunity Packs & Document Health Score
-1. Click **"Opportunity Packs"** in the sidebar.
-2. Select **"Internship Placement Pack"**:
-   - The checklist instantly compares your uploads against recruiters' required dossier (Resume, College ID, Marksheet, NOC).
-   - Point out missing documents with practical actionable tips (e.g., *"Request NOC from Training & Placement Cell"*).
-   - Show the 1-click **"Export ZIP"** bundle button!
-3. Click **"Dashboard"** to inspect the **Document Health Score ring (out of 100)**:
+#### ⏱️ 1:20 - 1:40 | Document Health Score & Placement Readiness
+1. On the **Dashboard**, inspect the **Document Health Score ring (out of 100)**:
    - Point out the priority action list (e.g., "Upload your Academic document +10 pts" or "Resolve name mismatch +15 pts").
+   - Explain how the AI mismatch detector prevents discrepancies between student credentials and campus job applications.
+2. Showcase the **Quick Actions**: 1-click document upload and instant access to file converter tools.
 
 #### ⏱️ 1:40 - 2:00 | Storage Meter, Razorpay Upgrade & Theme Switcher
 1. On the Dashboard, show the **Storage Meter** (used vs 1 GB free limit).

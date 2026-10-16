@@ -31,7 +31,6 @@ app.use('/api', require('./routes/shares.routes'));
 app.use('/api/storage', require('./routes/storage.routes'));
 app.use('/api/billing', require('./routes/billing.routes'));
 app.use('/api/info', require('./routes/personalInfo.routes'));
-app.use('/api/packs', require('./routes/packs.routes'));
 app.use('/api/health-score', require('./routes/health.routes'));
 app.use('/api/eligibility', require('./routes/eligibility.routes'));
 app.use('/api/log', require('./routes/log.routes'));

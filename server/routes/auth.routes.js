@@ -40,10 +40,10 @@ function isValidPhone(phone) {
   return /^\+[1-9]\d{9,14}$/.test(formatted);
 }
 
-// 1. SIGNUP - Step 1: Validate info and dispatch OTP
+// 1. SIGNUP - Step 1: Validate info and dispatch OTP to Email (Mobile is optional, no phone OTP)
 router.post('/signup', authLimiter, async (req, res) => {
   try {
-    const { name, identifierType, identifier, password } = req.body;
+    const { name, email, identifier, password, phone } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Name is required' });
@@ -52,39 +52,45 @@ router.post('/signup', authLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
     }
 
-    let normalizedIdentifier = identifier ? identifier.trim().toLowerCase() : '';
-    const isEmail = identifierType === 'email';
+    const emailTarget = (email || identifier || '').trim().toLowerCase();
+    if (!emailTarget || !isValidEmail(emailTarget)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+    }
 
-    if (isEmail) {
-      if (!isValidEmail(normalizedIdentifier)) {
-        return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+    const existingEmail = await Users.findOne({ email: emailTarget });
+    if (existingEmail) {
+      return res.status(400).json({ success: false, message: 'An account with this email already exists' });
+    }
+
+    // Optional phone number validation
+    let formattedPhone = null;
+    if (phone && phone.trim()) {
+      const cleanPhone = phone.trim();
+      if (!isValidPhone(cleanPhone)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit mobile number, or leave it blank' });
       }
-      const existing = await Users.findOne({ email: normalizedIdentifier });
-      if (existing) {
-        return res.status(400).json({ success: false, message: 'An account with this email already exists' });
-      }
-    } else {
-      if (!isValidPhone(normalizedIdentifier)) {
-        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit mobile number' });
-      }
-      normalizedIdentifier = formatPhone(normalizedIdentifier);
-      const existing = await Users.findOne({ phone: normalizedIdentifier });
-      if (existing) {
+      formattedPhone = formatPhone(cleanPhone);
+      const existingPhone = await Users.findOne({ phone: formattedPhone });
+      if (existingPhone) {
         return res.status(400).json({ success: false, message: 'An account with this phone number already exists' });
       }
     }
 
-    // Send OTP
+    // Send OTP strictly to Email (Mobile OTP removed as requested)
     const otpResult = await sendOtp({
-      target: normalizedIdentifier,
+      target: emailTarget,
       type: 'signup',
-      metadata: { name: name.trim(), password }
+      metadata: {
+        name: name.trim(),
+        password,
+        phone: formattedPhone
+      }
     });
 
     return res.json({
       success: true,
-      message: `OTP sent successfully to ${normalizedIdentifier}`,
-      target: normalizedIdentifier,
+      message: `Verification OTP sent to ${emailTarget}`,
+      target: emailTarget,
       devOtp: otpResult.devOtp,
       expiresAt: otpResult.expiresAt
     });
@@ -101,7 +107,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
   try {
     const { target, code } = req.body;
     if (!target || !code) {
-      return res.status(400).json({ success: false, message: 'Target identifier and OTP code are required' });
+      return res.status(400).json({ success: false, message: 'Target email and OTP code are required' });
     }
 
     const { verified, metadata } = await verifyOtp({
@@ -120,7 +126,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
     const newUser = await Users.create({
       name: metadata.name,
       email: isEmail ? target.trim().toLowerCase() : null,
-      phone: !isEmail ? target.trim() : null,
+      phone: metadata.phone || null,
       password: hashedPassword,
       avatar: '',
       plan: 'free',

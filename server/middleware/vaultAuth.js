@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const VAULT_JWT_SECRET = process.env.VAULT_JWT_SECRET || 'super_secret_vault_jwt_key_2026';
 
 function verifyVaultToken(req, res, next) {
-  const vaultToken = req.headers['x-vault-token'];
+  const vaultToken = req.headers['x-vault-token'] || (req.query && req.query.vaultToken);
 
   if (!vaultToken) {
     return res.status(403).json({
@@ -41,7 +41,7 @@ function verifyVaultToken(req, res, next) {
 
 // Optional check: if token present, unpack it; if absent, don't fail immediately unless needed
 function optionalVaultToken(req, res, next) {
-  const vaultToken = req.headers['x-vault-token'];
+  const vaultToken = req.headers['x-vault-token'] || (req.query && req.query.vaultToken);
   if (vaultToken) {
     try {
       const decoded = jwt.verify(vaultToken, VAULT_JWT_SECRET);

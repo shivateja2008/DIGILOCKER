@@ -22,7 +22,7 @@ export default function BillingPage() {
   const [billingData, setBillingData] = useState(null);
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [cycle, setCycle] = useState('monthly'); // monthly | yearly
+  const [cycle] = useState('yearly'); // annual billing only
 
   // Payment Modal States
   const [selectedPlanToUpgrade, setSelectedPlanToUpgrade] = useState(null);
@@ -168,32 +168,11 @@ export default function BillingPage() {
         </div>
       )}
 
-      {/* Billing Cycle Switcher */}
-      <div className="flex justify-center items-center gap-3">
-        <span className={`text-xs font-semibold ${cycle === 'monthly' ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`}>
-          Monthly Billing
-        </span>
-        <button
-          onClick={() => setCycle(cycle === 'monthly' ? 'yearly' : 'monthly')}
-          className="w-12 h-6 bg-slate-700 rounded-full p-0.5 transition-colors relative"
-        >
-          <div
-            className={`w-5 h-5 rounded-full bg-brandBlue shadow-md transition-transform ${
-              cycle === 'yearly' ? 'translate-x-6' : 'translate-x-0'
-            }`}
-          />
-        </button>
-        <span className={`text-xs font-semibold flex items-center gap-1.5 ${cycle === 'yearly' ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`}>
-          <span>Yearly Billing</span>
-          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400">Save 20%</span>
-        </span>
-      </div>
-
       {/* Plans Comparison Table */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {plans.map((p) => {
           const isCurrent = currentPlanId === p.id;
-          const price = cycle === 'yearly' ? p.price.yearly : p.price.monthly;
+          const price = p.price?.yearly ?? 0;
 
           return (
             <div
@@ -217,12 +196,14 @@ export default function BillingPage() {
                 <p className="text-[11px] text-slate-400 mt-0.5">{p.note}</p>
 
                 <div className="my-4">
-                  <span className="text-3xl font-black text-slate-900 dark:text-white">
-                    ₹{price}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">
-                    /{cycle === 'yearly' ? 'year' : 'month'}
-                  </span>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">
+                      ₹{price}
+                    </span>
+                    <span className="text-xs text-slate-400 font-medium">
+                      {p.id === 'free' ? ' /lifetime' : ' /year'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-brandBlue mb-4 text-center">
@@ -367,15 +348,21 @@ export default function BillingPage() {
                 <span className="font-bold text-emerald-400">{selectedPlanToUpgrade.storageGB} GB</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-700/60">
-                <span className="text-slate-400">Cycle:</span>
-                <span className="capitalize text-white">{cycle}</span>
+                <span className="text-slate-400">Billing Frequency:</span>
+                <span className="capitalize text-white font-medium">Annual (1 Year)</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-700/60 text-sm">
                 <span className="text-slate-300 font-bold">Total Payable:</span>
-                <span className="font-black text-brandBlue">
-                  ₹{cycle === 'yearly' ? selectedPlanToUpgrade.price.yearly : selectedPlanToUpgrade.price.monthly}
-                </span>
+                <div className="text-right">
+                  <span className="font-black text-brandBlue text-base">
+                    ₹{selectedPlanToUpgrade.price?.yearly}
+                  </span>
+                  <span className="text-xs text-slate-400 ml-1">/year</span>
+                </div>
               </div>
+              <p className="text-[10px] text-slate-400 text-center pt-1">
+                One-time annual payment for 365 days of full locker access.
+              </p>
             </div>
 
             <button
@@ -410,13 +397,16 @@ export default function BillingPage() {
               <p>Invoice No: <b>{viewReceipt.receiptNumber}</b></p>
               <p>Date: {formatDate(viewReceipt.date)}</p>
               <p>Billed To: <b>{viewReceipt.studentName}</b> ({viewReceipt.studentEmail})</p>
-              <p>Plan Tier: <b>{viewReceipt.planName} ({viewReceipt.billingCycle})</b></p>
+              <p>Plan Tier: <b>{viewReceipt.planName} ({viewReceipt.billingCycle === 'yearly' ? 'Annual / 1 Year' : viewReceipt.billingCycle})</b></p>
               <p>Status: <span className="text-emerald-600 font-bold uppercase">{viewReceipt.status}</span></p>
             </div>
 
             <div className="p-3 bg-slate-100 rounded-xl flex justify-between items-center text-sm font-bold">
-              <span>Amount Paid:</span>
-              <span className="text-brandBlue font-black">₹{viewReceipt.amount}</span>
+              <div>
+                <span>Amount Paid:</span>
+                <span className="block text-[10px] text-slate-500 font-normal">Annual Subscription (Full 1 Year)</span>
+              </div>
+              <span className="text-brandBlue font-black text-base">₹{viewReceipt.amount}</span>
             </div>
 
             <button

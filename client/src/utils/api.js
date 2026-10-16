@@ -51,7 +51,11 @@ async function request(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(data.message || `Request failed with status ${response.status}`);
+    let msg = data.message || `Request failed with status ${response.status}`;
+    if (response.status === 500 && (!data.message || data.message === 'Internal Server Error')) {
+      msg = 'Backend server is not running or unreachable on port 5000. Please start the backend server with "npm start".';
+    }
+    const error = new Error(msg);
     error.status = response.status;
     error.code = data.code;
     error.data = data;
