@@ -27,7 +27,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { calculatePasswordStrength } from '../utils/helpers';
-import { signInWithGoogle, isSupabaseConfigured } from '../utils/supabaseClient';
+import { signInWithGoogle, isSupabaseConfigured, supabase } from '../utils/supabaseClient';
 
 function GoogleIcon({ className = "w-4 h-4" }) {
   return (
@@ -184,12 +184,125 @@ export default function AuthPage({ initialOpen = false }) {
 
     try {
       if (loginMethod === 'password') {
-        if (!password) return setError('Please enter your password');
-        const res = await api.post('/api/login', {
-          identifier,
-          password
-        });
-        login(res.token, res.user);
+        if (!password) {
+          setLoading(false);
+          return setError('Please enter your password');
+        }
+
+        const isStaticHost = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+
+        // On fullstack/local environment, authenticate via the primary Express backend API (/api/login)
+        if (!isStaticHost) {
+          try {
+            const res = await api.post('/api/login', {
+              identifier: identifier.trim(),
+              password
+            });
+
+            if (res && res.token && res.user) {
+              login(res.token, res.user);
+              return;
+            }
+          } catch (apiErr) {
+            // If backend returned a clear user error (e.g. Incorrect password, Account not found)
+            // or if Supabase is not configured, report the backend error immediately
+            if (!isSupabaseConfigured || !supabase || !identifier.includes('@')) {
+              throw apiErr;
+            }
+
+            // Fallback for Supabase accounts if Supabase is validly configured
+            try {
+              const { data, error: signInError } = await supabase.auth.signInWithPassword({
+                email: identifier.trim(),
+                password
+              });
+
+              if (!signInError && data?.session && data?.user) {
+                const authUser = data.user;
+                const userObj = {
+                  id: authUser.id,
+                  supabaseId: authUser.id,
+                  email: authUser.email,
+                  name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Student',
+                  avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
+                  plan: 'free',
+                  createdAt: authUser.created_at || new Date().toISOString(),
+                  lastLoginAt: authUser.last_sign_in_at || new Date().toISOString(),
+                  settings: {
+                    theme: 'system',
+                    language: 'en',
+                    vaultAutoLockMinutes: 10,
+                    expiryAlertNotifications: true
+                  }
+                };
+                login(data.session.access_token, userObj);
+                return;
+              }
+            } catch {
+              // Ignore fallback error and throw backend error
+            }
+
+            throw apiErr;
+          }
+        } else {
+          // GitHub Pages static mode (no local Express server)
+          if (!isSupabaseConfigured || !supabase) {
+            throw new Error(
+              'Supabase authentication is not configured yet. Please configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in client/.env.'
+            );
+          }
+
+          const email = identifier.trim();
+          if (!email.includes('@')) {
+            setLoading(false);
+            return setError('Please enter a valid email address for Supabase password login.');
+          }
+
+          const { data, error: signInError } = await supabase.auth.signInWithPassword({
+            email,
+            password
+          });
+
+          if (signInError) {
+            if (
+              signInError.message?.toLowerCase().includes('invalid api key') ||
+              signInError.message?.toLowerCase().includes('invalid_api_key')
+            ) {
+              throw new Error('Invalid Supabase API key. Please verify your Supabase API credentials in client/.env.');
+            }
+            if (signInError.message?.toLowerCase().includes('invalid login credentials')) {
+              throw new Error('Invalid email or password. Please check your credentials and try again.');
+            }
+            if (signInError.message?.toLowerCase().includes('email not confirmed')) {
+              throw new Error('Please verify your email address before logging in.');
+            }
+            if (signInError.message?.toLowerCase().includes('network') || signInError.message?.toLowerCase().includes('fetch')) {
+              throw new Error('Network error connecting to Supabase. Please check your internet connection.');
+            }
+            throw new Error(signInError.message || 'Login failed. Please check your credentials.');
+          }
+
+          if (data?.session && data?.user) {
+            const authUser = data.user;
+            const userObj = {
+              id: authUser.id,
+              supabaseId: authUser.id,
+              email: authUser.email,
+              name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Student',
+              avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
+              plan: 'free',
+              createdAt: authUser.created_at || new Date().toISOString(),
+              lastLoginAt: authUser.last_sign_in_at || new Date().toISOString(),
+              settings: {
+                theme: 'system',
+                language: 'en',
+                vaultAutoLockMinutes: 10,
+                expiryAlertNotifications: true
+              }
+            };
+            login(data.session.access_token, userObj);
+          }
+        }
       } else {
         // Login with OTP
         const res = await api.post('/api/login-otp', { identifier });

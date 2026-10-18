@@ -9,6 +9,7 @@
     "client": "npm run dev --prefix client",
     "build:client": "npm run build --prefix client",
     "build": "npm run build --prefix client",
+    "build:gh-pages": "npm run build:gh-pages --prefix client",
     "install:all": "npm install && npm install --prefix client",
     "dev": "concurrently -k \"node server/server.js\" \"npm run dev --prefix client\""
   },

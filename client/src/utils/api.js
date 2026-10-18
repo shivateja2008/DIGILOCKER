@@ -1,4 +1,4 @@
-const BASE_URL = '';
+const BASE_URL = import.meta.env.VITE_API_URL || '';
 
 async function request(endpoint, options = {}) {
   const token = localStorage.getItem('sdl_token');
@@ -54,6 +54,9 @@ async function request(endpoint, options = {}) {
     let msg = data.message || `Request failed with status ${response.status}`;
     if (response.status === 500 && (!data.message || data.message === 'Internal Server Error')) {
       msg = 'Backend server is not running or unreachable on port 5000. Please start the backend server with "npm start".';
+    }
+    if (response.status === 405) {
+      msg = 'Static hosting (GitHub Pages) does not support direct backend API POST/PUT requests.';
     }
     const error = new Error(msg);
     error.status = response.status;

@@ -16,27 +16,57 @@ export const AuthProvider = ({ children }) => {
   });
   const [isLoading, setIsLoading] = useState(true);
 
-  // Sync Supabase session with backend
+  // Sync Supabase session with backend or fallback directly to Supabase session
   const syncSupabaseSession = useCallback(async (session) => {
     if (!session || !session.user) return;
-    try {
-      const authUser = session.user;
-      const res = await api.post('/api/google-auth', {
-        email: authUser.email,
-        name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0],
-        avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
-        supabaseId: authUser.id
-      });
-
-      if (res.success && res.token && res.user) {
-        setToken(res.token);
-        setUser(res.user);
-        localStorage.setItem('sdl_token', res.token);
-        localStorage.setItem('sdl_user', JSON.stringify(res.user));
+    const authUser = session.user;
+    const defaultUser = {
+      id: authUser.id,
+      supabaseId: authUser.id,
+      email: authUser.email,
+      name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Student',
+      avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
+      plan: 'free',
+      createdAt: authUser.created_at || new Date().toISOString(),
+      lastLoginAt: authUser.last_sign_in_at || new Date().toISOString(),
+      settings: {
+        theme: 'system',
+        language: 'en',
+        vaultAutoLockMinutes: 10,
+        expiryAlertNotifications: true
       }
-    } catch (err) {
-      console.error('[Supabase Auth Sync Error]:', err.message || err);
+    };
+
+    // GitHub Pages has no backend API; avoid sending POST requests that return 405
+    const isStaticHost = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+
+    if (!isStaticHost) {
+      try {
+        const res = await api.post('/api/google-auth', {
+          email: authUser.email,
+          name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0],
+          avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
+          supabaseId: authUser.id
+        });
+
+        if (res && res.success && res.token && res.user) {
+          setToken(res.token);
+          setUser(res.user);
+          localStorage.setItem('sdl_token', res.token);
+          localStorage.setItem('sdl_user', JSON.stringify(res.user));
+          return;
+        }
+      } catch (err) {
+        console.warn('[Supabase Auth Sync Warning]: Backend sync skipped or unavailable:', err.message || err);
+      }
     }
+
+    // Direct Supabase session fallback (used on GitHub Pages static deployment or when backend is offline)
+    const sessionToken = session.access_token;
+    setToken(sessionToken);
+    setUser(prev => (prev && prev.email === authUser.email ? { ...defaultUser, ...prev } : defaultUser));
+    localStorage.setItem('sdl_token', sessionToken);
+    localStorage.setItem('sdl_user', JSON.stringify(defaultUser));
   }, []);
 
   // Supabase Auth State Listener

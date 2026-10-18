@@ -41,6 +41,7 @@ const clientDistPath = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDistPath)) {
   console.log(`[Frontend] Serving pre-built client from ${clientDistPath}`);
   app.use(express.static(clientDistPath));
+  app.use('/DIGILOCKER', express.static(clientDistPath));
 
   // SPA fallback
   app.get('*', (req, res, next) => {

@@ -116,9 +116,12 @@ function ProtectedLayout() {
 
 export default function App() {
   const { isAuthenticated } = useAuth();
+  const basename = (typeof window !== 'undefined' && window.location.pathname.startsWith('/DIGILOCKER'))
+    ? '/DIGILOCKER'
+    : (import.meta.env.BASE_URL || '/');
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <Routes>
         {/* Public Share Route (/s/:token) */}
         <Route path="/s/:token" element={<PublicSharePage />} />
