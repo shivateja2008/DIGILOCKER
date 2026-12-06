@@ -114,8 +114,29 @@ function ProtectedLayout() {
   );
 }
 
+function LoginRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-lightBg dark:bg-darkBg flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-brandBlue border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    const target = location.state?.from?.pathname;
+    const redirectTo = target && target !== '/login' ? `${target}${location.state?.from?.search || ''}` : '/';
+    return <Navigate to={redirectTo} replace />;
+  }
+
+  return <AuthPage initialOpen />;
+}
+
 export default function App() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const basename = (typeof window !== 'undefined' && window.location.pathname.startsWith('/DIGILOCKER'))
     ? '/DIGILOCKER'
     : (import.meta.env.BASE_URL || '/');
@@ -127,15 +148,22 @@ export default function App() {
         <Route path="/s/:token" element={<PublicSharePage />} />
 
         {/* Public Auth Route */}
-        <Route
-          path="/login"
-          element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage />}
-        />
+        <Route path="/login" element={<LoginRoute />} />
 
         {/* Root Route: If authenticated -> ProtectedLayout (Dashboard), if unauthenticated -> Landing Page */}
         <Route
           path="/"
-          element={isAuthenticated ? <ProtectedLayout /> : <AuthPage />}
+          element={
+            isLoading ? (
+              <div className="min-h-screen bg-lightBg dark:bg-darkBg flex items-center justify-center">
+                <div className="w-8 h-8 border-4 border-brandBlue border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : isAuthenticated ? (
+              <ProtectedLayout />
+            ) : (
+              <AuthPage />
+            )
+          }
         />
 
         {/* Protected App Routes */}

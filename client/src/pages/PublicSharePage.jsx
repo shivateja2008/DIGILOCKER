@@ -170,7 +170,7 @@ export default function PublicSharePage() {
                       <FileText className="w-12 h-12 mx-auto mb-2 text-brandBlue" />
                       <p className="text-xs mb-3">Preview unavailable in browser for this format.</p>
                       <a
-                        href={`/api/public/share/${token}/file?download=true`}
+                        href={`/api/public/share/${token}/file?download=true${password ? `&password=${encodeURIComponent(password)}` : ''}`}
                         className="px-4 py-2 rounded-xl text-xs font-semibold bg-brandBlue text-white"
                       >
                         Download Original File

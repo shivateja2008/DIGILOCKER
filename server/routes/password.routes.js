@@ -18,6 +18,12 @@ router.put('/', requireAuth, async (req, res) => {
     }
 
     const user = await Users.findById(req.userId);
+    if (!user.password) {
+      return res.status(400).json({
+        success: false,
+        message: 'No account password is set for this Google-linked account. Use Forgot Password on the login page to set one.'
+      });
+    }
     const isCurrentValid = await bcrypt.compare(currentPassword, user.password);
     if (!isCurrentValid) {
       return res.status(401).json({ success: false, message: 'Current account password is incorrect' });

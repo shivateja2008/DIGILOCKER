@@ -120,12 +120,31 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'OTP verification failed' });
     }
 
+    if (!metadata || !metadata.password || !metadata.name) {
+      return res.status(400).json({ success: false, message: 'Signup session expired. Please submit the signup form again.' });
+    }
+
     const isEmail = target.includes('@');
+    const normalizedEmail = isEmail ? target.trim().toLowerCase() : null;
+
+    if (normalizedEmail) {
+      const existingEmail = await Users.findOne({ email: normalizedEmail });
+      if (existingEmail) {
+        return res.status(400).json({ success: false, message: 'An account with this email already exists' });
+      }
+    }
+    if (metadata.phone) {
+      const existingPhone = await Users.findOne({ phone: metadata.phone });
+      if (existingPhone) {
+        return res.status(400).json({ success: false, message: 'An account with this phone number already exists' });
+      }
+    }
+
     const hashedPassword = await bcrypt.hash(metadata.password, 10);
 
     const newUser = await Users.create({
       name: metadata.name,
-      email: isEmail ? target.trim().toLowerCase() : null,
+      email: normalizedEmail,
       phone: metadata.phone || null,
       password: hashedPassword,
       avatar: '',
@@ -171,6 +190,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
     const userSafe = { ...newUser };
     delete userSafe.password;
     delete userSafe.vaultPasswordHash;
+    userSafe.hasVaultSetup = !!newUser.vaultPasswordHash;
 
     return res.status(201).json({
       success: true,
@@ -236,6 +256,13 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ success: false, message: 'No account found with this email or phone number' });
     }
 
+    if (!user.password) {
+      return res.status(401).json({
+        success: false,
+        message: 'This account uses Google Sign-In or OTP login. Please log in with Google or OTP, or use Forgot Password to set a password.'
+      });
+    }
+
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
       return res.status(401).json({ success: false, message: 'Incorrect password' });
@@ -261,6 +288,7 @@ router.post('/login', authLimiter, async (req, res) => {
     const userSafe = { ...user };
     delete userSafe.password;
     delete userSafe.vaultPasswordHash;
+    userSafe.hasVaultSetup = !!user.vaultPasswordHash;
 
     return res.json({
       success: true,
@@ -355,6 +383,7 @@ router.post('/login-otp/verify', authLimiter, async (req, res) => {
     const userSafe = { ...user };
     delete userSafe.password;
     delete userSafe.vaultPasswordHash;
+    userSafe.hasVaultSetup = !!user.vaultPasswordHash;
 
     return res.json({
       success: true,
@@ -536,6 +565,7 @@ router.post('/google-auth', authLimiter, async (req, res) => {
     const userSafe = { ...user };
     delete userSafe.password;
     delete userSafe.vaultPasswordHash;
+    userSafe.hasVaultSetup = !!user.vaultPasswordHash;
 
     return res.json({
       success: true,

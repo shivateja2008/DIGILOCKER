@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -36,6 +36,20 @@ export default function VaultModal() {
   const [accountPassword, setAccountPassword] = useState('');
   const [devOtp, setDevOtp] = useState('');
   const [attemptsRemaining, setAttemptsRemaining] = useState(null);
+
+  useEffect(() => {
+    if (isModalOpen) {
+      setMode(user?.hasVaultSetup ? 'unlock' : 'setup');
+      setPassword('');
+      setConfirmPassword('');
+      setError('');
+      setAttemptsRemaining(null);
+      setForgotStep(1);
+      setOtpCode('');
+      setAccountPassword('');
+      setDevOtp('');
+    }
+  }, [isModalOpen, user?.hasVaultSetup]);
 
   if (!isModalOpen) return null;
 

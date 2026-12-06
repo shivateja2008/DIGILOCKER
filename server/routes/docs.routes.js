@@ -5,7 +5,7 @@ const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const { requireAuth } = require('../middleware/auth');
 const { optionalVaultToken, verifyVaultToken } = require('../middleware/vaultAuth');
-const { upload } = require('../middleware/upload');
+const { upload, chunkUpload } = require('../middleware/upload');
 const { Documents, Categories, UploadChunks } = require('../db');
 const { logActivity } = require('../services/activityService');
 const {
@@ -30,6 +30,36 @@ function getFileGroup(mimeType) {
 function getBaseDocTitle(title) {
   if (!title) return '';
   return title.trim().replace(/\.[a-zA-Z0-9]{1,6}$/, '').trim().toLowerCase();
+}
+
+function resolveMimeType(mimeType, filename) {
+  if (mimeType && mimeType !== 'application/octet-stream') return mimeType;
+  const ext = path.extname(filename || '').toLowerCase();
+  const map = {
+    '.pdf': 'application/pdf',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.doc': 'application/msword',
+    '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    '.txt': 'text/plain',
+    '.zip': 'application/zip',
+    '.mp4': 'video/mp4',
+    '.mov': 'video/quicktime'
+  };
+  return map[ext] || mimeType || 'application/octet-stream';
+}
+
+function parseExpiryDate(expiryDate) {
+  if (!expiryDate) return null;
+  const parsed = new Date(expiryDate);
+  if (Number.isNaN(parsed.getTime())) {
+    const err = new Error('Invalid expiry date format');
+    err.status = 400;
+    throw err;
+  }
+  return parsed.toISOString();
 }
 
 // 1. GET ALL DOCUMENTS (With search, filter, trash, vault protection)
@@ -209,10 +239,13 @@ router.post('/', requireAuth, optionalVaultToken, upload.array('files', 10), asy
 
       const customTitle = rawTitle.trim();
 
+      const resolvedMimeType = resolveMimeType(file.mimetype, file.originalname);
+      const parsedExpiry = parseExpiryDate(expiryDate);
+
       const fileData = await saveFile({
         buffer: file.buffer,
         originalName: file.originalname,
-        mimeType: file.mimetype,
+        mimeType: resolvedMimeType,
         isProtected: category.isProtected,
         vaultPassword: req.vault?.vaultPassword || null
       });
@@ -230,7 +263,7 @@ router.post('/', requireAuth, optionalVaultToken, upload.array('files', 10), asy
         hash: fileData.hash,
         isEncrypted: fileData.isEncrypted,
         isProtected: category.isProtected,
-        expiryDate: expiryDate ? new Date(expiryDate).toISOString() : null,
+        expiryDate: parsedExpiry,
         nameOnDocument: nameOnDocument ? nameOnDocument.trim() : '',
         isPinned: false,
         isTrash: false,
@@ -365,7 +398,7 @@ router.put('/:id', requireAuth, optionalVaultToken, async (req, res) => {
       updates.title = cleanTitle;
     }
     if (nameOnDocument !== undefined) updates.nameOnDocument = nameOnDocument.trim();
-    if (expiryDate !== undefined) updates.expiryDate = expiryDate ? new Date(expiryDate).toISOString() : null;
+    if (expiryDate !== undefined) updates.expiryDate = parseExpiryDate(expiryDate);
     if (isPinned !== undefined) updates.isPinned = !!isPinned;
 
     if (categoryId && categoryId !== doc.categoryId) {
@@ -479,10 +512,14 @@ router.delete('/:id', requireAuth, optionalVaultToken, async (req, res) => {
 // 9. INIT CHUNKED UPLOAD
 router.post('/upload/init', requireAuth, optionalVaultToken, async (req, res) => {
   try {
-    const { filename, totalSize, totalChunks, categoryId, expiryDate, nameOnDocument } = req.body;
-    if (!filename || !totalSize || !totalChunks || !categoryId) {
-      return res.status(400).json({ success: false, message: 'filename, totalSize, totalChunks, and categoryId are required' });
+    const { title, filename, originalName, mimeType, totalSize, totalChunks, categoryId, expiryDate, nameOnDocument } = req.body;
+    const docTitle = (title || filename || '').trim();
+    const origFilename = (originalName || filename || docTitle).trim();
+    if (!docTitle || !totalSize || !totalChunks || !categoryId) {
+      return res.status(400).json({ success: false, message: 'filename/title, totalSize, totalChunks, and categoryId are required' });
     }
+
+    const parsedExpiry = parseExpiryDate(expiryDate);
 
     // Verify category and vault
     const category = await Categories.findOne({ _id: categoryId, userId: req.userId });
@@ -491,13 +528,13 @@ router.post('/upload/init', requireAuth, optionalVaultToken, async (req, res) =>
       return res.status(403).json({ success: false, message: 'Unlock vault first', code: 'VAULT_LOCKED' });
     }
 
-    // Check if filename already exists across ALL folders
+    // Check if title already exists across ALL folders
     const allActiveDocs = await Documents.find({
       userId: req.userId,
       isTrash: { $ne: true }
     });
-    const normalizedFilename = filename.trim().toLowerCase();
-    const baseFilename = getBaseDocTitle(filename);
+    const normalizedFilename = docTitle.toLowerCase();
+    const baseFilename = getBaseDocTitle(docTitle);
     const duplicateTitleDoc = allActiveDocs.find(d => {
       const dNorm = (d.title || '').trim().toLowerCase();
       const dBase = getBaseDocTitle(d.title);
@@ -522,11 +559,14 @@ router.post('/upload/init', requireAuth, optionalVaultToken, async (req, res) =>
       _id: uploadId,
       userId: req.userId,
       categoryId,
-      filename,
+      title: docTitle,
+      filename: origFilename,
+      originalName: origFilename,
+      mimeType: resolveMimeType(mimeType, origFilename),
       totalSize: Number(totalSize),
       totalChunks: Number(totalChunks),
       receivedChunks: [],
-      expiryDate,
+      expiryDate: parsedExpiry,
       nameOnDocument,
       createdAt: new Date().toISOString()
     });
@@ -537,8 +577,8 @@ router.post('/upload/init', requireAuth, optionalVaultToken, async (req, res) =>
   }
 });
 
-// 10. RECEIVE CHUNK
-router.put('/upload/:uploadId/chunk', requireAuth, upload.single('chunk'), async (req, res) => {
+// 10. RECEIVE CHUNK (Supports both POST and PUT)
+async function handleChunkReceive(req, res) {
   try {
     const { uploadId } = req.params;
     const chunkIndex = parseInt(req.body.chunkIndex, 10);
@@ -546,6 +586,10 @@ router.put('/upload/:uploadId/chunk', requireAuth, upload.single('chunk'), async
 
     if (!session || session.userId !== req.userId) {
       return res.status(404).json({ success: false, message: 'Upload session not found or expired' });
+    }
+
+    if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= session.totalChunks) {
+      return res.status(400).json({ success: false, message: 'Invalid chunkIndex' });
     }
 
     if (!req.file) {
@@ -569,7 +613,10 @@ router.put('/upload/:uploadId/chunk', requireAuth, upload.single('chunk'), async
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
-});
+}
+
+router.post('/upload/:uploadId/chunk', requireAuth, chunkUpload.single('chunk'), handleChunkReceive);
+router.put('/upload/:uploadId/chunk', requireAuth, chunkUpload.single('chunk'), handleChunkReceive);
 
 // 11. COMPLETE CHUNKED UPLOAD
 router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async (req, res) => {
@@ -583,6 +630,14 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
 
     const category = await Categories.findOne({ _id: session.categoryId, userId: req.userId });
     const isProtected = category ? category.isProtected : false;
+
+    if (isProtected && !req.vault?.unlocked) {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot complete upload to Protected Vault while it is locked.',
+        code: 'VAULT_LOCKED'
+      });
+    }
 
     // Assemble parts
     const sessionDir = path.join(CHUNKS_DIR, uploadId);
@@ -621,14 +676,18 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
     }
 
     // Check if title already exists across ALL folders
+    const uniqueTitle = (session.title || session.filename).trim();
     const allActiveDocs = await Documents.find({
       userId: req.userId,
       isTrash: { $ne: true }
     });
-    const normalizedTitle = session.filename.trim().toLowerCase();
-    const duplicateTitleDoc = allActiveDocs.find(
-      d => (d.title || '').trim().toLowerCase() === normalizedTitle
-    );
+    const normalizedTitle = uniqueTitle.toLowerCase();
+    const baseTitle = getBaseDocTitle(uniqueTitle);
+    const duplicateTitleDoc = allActiveDocs.find(d => {
+      const dNorm = (d.title || '').trim().toLowerCase();
+      const dBase = getBaseDocTitle(d.title);
+      return dNorm === normalizedTitle || (baseTitle && dBase === baseTitle);
+    });
 
     if (duplicateTitleDoc) {
       try {
@@ -639,20 +698,21 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
       }
       return res.status(409).json({
         success: false,
-        message: `A document named "${session.filename.trim()}" already exists in the "${duplicateTitleDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`,
+        message: `A document named "${uniqueTitle}" already exists in the "${duplicateTitleDoc.categoryName}" folder. Duplicate document names are not allowed across folders.`,
         code: 'DUPLICATE_TITLE'
       });
     }
 
+    const origName = session.originalName || session.filename;
+    const resolvedMime = resolveMimeType(session.mimeType, origName);
+
     const fileData = await saveFile({
       buffer: fullBuffer,
-      originalName: session.filename,
-      mimeType: 'application/octet-stream',
+      originalName: origName,
+      mimeType: resolvedMime,
       isProtected,
       vaultPassword: req.vault?.vaultPassword || null
     });
-
-    const uniqueTitle = session.filename.trim();
 
     const docRecord = await Documents.create({
       userId: req.userId,
@@ -667,7 +727,7 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
       hash: fileData.hash,
       isEncrypted: fileData.isEncrypted,
       isProtected,
-      expiryDate: session.expiryDate ? new Date(session.expiryDate).toISOString() : null,
+      expiryDate: parseExpiryDate(session.expiryDate),
       nameOnDocument: session.nameOnDocument || '',
       isPinned: false,
       isTrash: false,
@@ -685,14 +745,14 @@ router.post('/upload/:uploadId/complete', requireAuth, optionalVaultToken, async
     await logActivity({
       userId: req.userId,
       action: 'upload',
-      details: `Completed chunked upload of "${session.filename}" (${(fileData.size / (1024 * 1024)).toFixed(1)} MB)`,
+      details: `Completed chunked upload of "${uniqueTitle}" (${(fileData.size / (1024 * 1024)).toFixed(1)} MB)`,
       ip: req.ip,
       userAgent: req.headers['user-agent']
     });
 
     return res.status(201).json({ success: true, document: docRecord });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(err.status || 500).json({ success: false, message: err.message });
   }
 });
 

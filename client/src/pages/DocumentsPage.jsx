@@ -14,6 +14,7 @@ import {
   Sparkles,
   Lock,
   Unlock,
+  ShieldCheck,
   Pin,
   FolderInput,
   Edit2,
@@ -198,9 +199,10 @@ export default function DocumentsPage() {
     }
   };
 
-  const handleToggleFolderLock = async (category) => {
-    if (!isUnlocked) {
-      requestUnlock(() => handleToggleFolderLock(category));
+  const handleToggleFolderLock = async (category, bypassVaultCheck = false) => {
+    const hasVaultSession = isUnlocked || !!sessionStorage.getItem('sdl_vault_token');
+    if (!bypassVaultCheck && !hasVaultSession) {
+      requestUnlock(() => handleToggleFolderLock(category, true));
       return;
     }
 

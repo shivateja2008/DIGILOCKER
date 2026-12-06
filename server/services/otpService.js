@@ -20,7 +20,7 @@ function generateOtpCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-async function sendOtp({ target, type, metadata = {} }) {
+async function sendOtp({ target, type, metadata }) {
   const normalizedTarget = target.trim().toLowerCase();
   const isEmail = normalizedTarget.includes('@');
 
@@ -38,13 +38,16 @@ async function sendOtp({ target, type, metadata = {} }) {
   const expiresAt = now + 10 * 60 * 1000; // 10 minutes
 
   if (existing) {
-    await OtpStore.findByIdAndUpdate(existing._id, {
+    const updatePayload = {
       code,
       attempts: 0,
       expiresAt,
-      lastSentAt: now,
-      metadata
-    });
+      lastSentAt: now
+    };
+    if (metadata !== undefined) {
+      updatePayload.metadata = metadata;
+    }
+    await OtpStore.findByIdAndUpdate(existing._id, updatePayload);
   } else {
     await OtpStore.create({
       target: normalizedTarget,
@@ -53,7 +56,7 @@ async function sendOtp({ target, type, metadata = {} }) {
       attempts: 0,
       expiresAt,
       lastSentAt: now,
-      metadata
+      metadata: metadata || {}
     });
   }
 

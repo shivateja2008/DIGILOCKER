@@ -62,7 +62,6 @@ export default function AuthPage({ initialOpen = false }) {
   );
 
   const [isSignup, setIsSignup] = useState(false);
-  const [identifierType, setIdentifierType] = useState('email'); // 'email' | 'phone'
   const [loginMethod, setLoginMethod] = useState('password'); // 'password' | 'otp'
 
   // Form Fields
@@ -97,6 +96,16 @@ export default function AuthPage({ initialOpen = false }) {
     }
     return () => { if (timer) clearInterval(timer); };
   }, [cooldown]);
+
+  // Close auth modal on Escape key
+  useEffect(() => {
+    if (!isAuthModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsAuthModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAuthModalOpen]);
 
   const handleSignupSubmit = async (e) => {
     e.preventDefault();
@@ -166,7 +175,11 @@ export default function AuthPage({ initialOpen = false }) {
         setIsOtpStep(false);
         setIsForgotPassword(false);
         setIsSignup(false);
-        setSuccessMsg('Password reset successfully! Please log in.');
+        setOtpCode('');
+        setDevOtp('');
+        setPassword('');
+        setNewPassword('');
+        setSuccessMsg('Password reset successfully! Please log in with your new password.');
       }
     } catch (err) {
       setError(err.message || 'OTP verification failed');
@@ -305,7 +318,7 @@ export default function AuthPage({ initialOpen = false }) {
         }
       } else {
         // Login with OTP
-        const res = await api.post('/api/login-otp', { identifier });
+        const res = await api.post('/api/login-otp', { identifier: identifier.trim() });
         setOtpTarget(res.target);
         setOtpType('login');
         if (res.devOtp) setDevOtp(res.devOtp);
@@ -329,7 +342,7 @@ export default function AuthPage({ initialOpen = false }) {
     setError('');
 
     try {
-      const res = await api.post('/api/forgot-password', { identifier });
+      const res = await api.post('/api/forgot-password', { identifier: identifier.trim() });
       setOtpTarget(res.target);
       setOtpType('forgot_password');
       if (res.devOtp) setDevOtp(res.devOtp);
@@ -362,14 +375,6 @@ export default function AuthPage({ initialOpen = false }) {
     }
   };
 
-  // Quick fill helper for hackathon evaluators
-  const fillDevStudent = () => {
-    setName('Rahul Kumar');
-    setIdentifier('rahul.student@campus.edu');
-    setPassword('Student@123');
-    setPhone('9876543210');
-  };
-
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     setError('');
@@ -378,7 +383,7 @@ export default function AuthPage({ initialOpen = false }) {
     try {
       if (!isSupabaseConfigured) {
         throw new Error(
-          'Supabase Google Authentication is not configured yet. Please configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in client/.env.'
+          'Google Sign-In requires a complete Supabase publishable/anon key in client/.env. You can log in using Email/Password or OTP.'
         );
       }
       await signInWithGoogle();
@@ -387,6 +392,16 @@ export default function AuthPage({ initialOpen = false }) {
     } finally {
       setGoogleLoading(false);
     }
+  };
+
+  const switchAuthTab = (signupMode) => {
+    setIsSignup(signupMode);
+    setIsOtpStep(false);
+    setIsForgotPassword(false);
+    setError('');
+    setSuccessMsg('');
+    setDevOtp('');
+    setOtpCode('');
   };
 
   const strength = calculatePasswordStrength(password || newPassword);
@@ -732,9 +747,13 @@ export default function AuthPage({ initialOpen = false }) {
                     {otpType === 'signup' ? 'Verify Email to Create Account' : 'Enter Verification Code'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    We sent a 6-digit verification code to your email: <br />
+                    We sent a 6-digit verification code to your {otpTarget.includes('@') ? 'email' : 'mobile number'}: <br />
                     <span className="font-semibold text-brandBlue inline-flex items-center gap-1.5 justify-center mt-1">
-                      <Mail className="w-3.5 h-3.5 inline text-brandBlue" />
+                      {otpTarget.includes('@') ? (
+                        <Mail className="w-3.5 h-3.5 inline text-brandBlue" />
+                      ) : (
+                        <Phone className="w-3.5 h-3.5 inline text-brandBlue" />
+                      )}
                       {otpTarget}
                     </span>
                   </p>
@@ -783,7 +802,13 @@ export default function AuthPage({ initialOpen = false }) {
                 <div className="flex items-center justify-between text-xs pt-2">
                   <button
                     type="button"
-                    onClick={() => setIsOtpStep(false)}
+                    onClick={() => {
+                      setIsOtpStep(false);
+                      setError('');
+                      setSuccessMsg('');
+                      setDevOtp('');
+                      setOtpCode('');
+                    }}
                     className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                   >
                     Back
@@ -847,7 +872,11 @@ export default function AuthPage({ initialOpen = false }) {
 
                 <button
                   type="button"
-                  onClick={() => setIsForgotPassword(false)}
+                  onClick={() => {
+                    setIsForgotPassword(false);
+                    setError('');
+                    setSuccessMsg('');
+                  }}
                   className="w-full text-center text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                 >
                   Back to Login
@@ -860,7 +889,7 @@ export default function AuthPage({ initialOpen = false }) {
                 <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-900/80 border border-lightBorder dark:border-darkBorder text-xs font-semibold">
                   <button
                     type="button"
-                    onClick={() => { setIsSignup(false); setError(''); }}
+                    onClick={() => switchAuthTab(false)}
                     className={`py-2 rounded-lg transition-all ${
                       !isSignup
                         ? 'bg-white dark:bg-darkCard text-brandBlue shadow-sm font-bold'
@@ -871,7 +900,7 @@ export default function AuthPage({ initialOpen = false }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setIsSignup(true); setError(''); }}
+                    onClick={() => switchAuthTab(true)}
                     className={`py-2 rounded-lg transition-all ${
                       isSignup
                         ? 'bg-white dark:bg-darkCard text-brandBlue shadow-sm font-bold'
@@ -1030,7 +1059,11 @@ export default function AuthPage({ initialOpen = false }) {
                           </label>
                           <button
                             type="button"
-                            onClick={() => { setIsForgotPassword(true); setError(''); }}
+                            onClick={() => {
+                              setIsForgotPassword(true);
+                              setError('');
+                              setSuccessMsg('');
+                            }}
                             className="text-[11px] text-brandBlue hover:underline"
                           >
                             Forgot Password?
@@ -1101,7 +1134,7 @@ export default function AuthPage({ initialOpen = false }) {
                       Already have an account?{' '}
                       <button
                         type="button"
-                        onClick={() => { setIsSignup(false); setError(''); }}
+                        onClick={() => switchAuthTab(false)}
                         className="font-semibold text-brandBlue hover:underline"
                       >
                         Log In
@@ -1112,24 +1145,13 @@ export default function AuthPage({ initialOpen = false }) {
                       Don't have an account?{' '}
                       <button
                         type="button"
-                        onClick={() => { setIsSignup(true); setError(''); }}
+                        onClick={() => switchAuthTab(true)}
                         className="font-semibold text-brandBlue hover:underline"
                       >
                         Sign Up
                       </button>
                     </p>
                   )}
-                </div>
-
-                {/* Quick Demo Fill Helper */}
-                <div className="pt-3 border-t border-lightBorder dark:border-darkBorder text-center">
-                  <button
-                    type="button"
-                    onClick={fillDevStudent}
-                    className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-brandBlue transition-colors"
-                  >
-                    ✨ Demo Fill: Rahul Kumar (Student Account)
-                  </button>
                 </div>
               </div>
             )}

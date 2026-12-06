@@ -1,13 +1,43 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 
 const VaultContext = createContext();
 
+function getRemainingSecondsFromToken(token) {
+  if (!token) return 0;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return 0;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload.exp) return 600;
+    const diff = Math.floor(payload.exp - Date.now() / 1000);
+    return diff > 0 ? diff : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export const VaultProvider = ({ children }) => {
-  const [vaultToken, setVaultToken] = useState(() => sessionStorage.getItem('sdl_vault_token') || null);
-  const [isUnlocked, setIsUnlocked] = useState(!!sessionStorage.getItem('sdl_vault_token'));
-  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const initialToken = (() => {
+    const stored = sessionStorage.getItem('sdl_vault_token');
+    if (stored && getRemainingSecondsFromToken(stored) > 0) {
+      return stored;
+    }
+    sessionStorage.removeItem('sdl_vault_token');
+    return null;
+  })();
+
+  const [vaultToken, setVaultToken] = useState(initialToken);
+  const [isUnlocked, setIsUnlocked] = useState(!!initialToken);
+  const [remainingSeconds, setRemainingSeconds] = useState(() => getRemainingSecondsFromToken(initialToken));
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [onSuccessCallback, setOnSuccessCallback] = useState(null);
+  const onSuccessCallbackRef = useRef(null);
+
+  const lockVault = useCallback(() => {
+    setVaultToken(null);
+    sessionStorage.removeItem('sdl_vault_token');
+    setIsUnlocked(false);
+    setRemainingSeconds(0);
+  }, []);
 
   // Auto-lock countdown timer
   useEffect(() => {
@@ -26,34 +56,36 @@ export const VaultProvider = ({ children }) => {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isUnlocked, remainingSeconds]);
+  }, [isUnlocked, remainingSeconds, lockVault]);
 
   const unlockVault = (token, minutes = 10) => {
-    setVaultToken(token);
     sessionStorage.setItem('sdl_vault_token', token);
+    setVaultToken(token);
     setIsUnlocked(true);
-    setRemainingSeconds(minutes * 60);
-
-    if (onSuccessCallback) {
-      onSuccessCallback();
-      setOnSuccessCallback(null);
-    }
+    const expSeconds = getRemainingSecondsFromToken(token);
+    setRemainingSeconds(expSeconds > 0 ? expSeconds : minutes * 60);
     setIsModalOpen(false);
-  };
 
-  const lockVault = () => {
-    setVaultToken(null);
-    sessionStorage.removeItem('sdl_vault_token');
-    setIsUnlocked(false);
-    setRemainingSeconds(0);
+    const cb = onSuccessCallbackRef.current;
+    onSuccessCallbackRef.current = null;
+    if (cb) {
+      cb();
+    }
   };
 
   const requestUnlock = (callback = null) => {
-    if (isUnlocked) {
+    const hasValidSessionToken = getRemainingSecondsFromToken(sessionStorage.getItem('sdl_vault_token')) > 0;
+    if (isUnlocked || hasValidSessionToken) {
+      if (!isUnlocked && hasValidSessionToken) {
+        const stored = sessionStorage.getItem('sdl_vault_token');
+        setVaultToken(stored);
+        setIsUnlocked(true);
+        setRemainingSeconds(getRemainingSecondsFromToken(stored));
+      }
       if (callback) callback();
       return;
     }
-    if (callback) setOnSuccessCallback(() => callback);
+    onSuccessCallbackRef.current = callback || null;
     setIsModalOpen(true);
   };
 

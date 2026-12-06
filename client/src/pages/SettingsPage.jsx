@@ -90,7 +90,7 @@ export default function SettingsPage() {
     setDeleteError('');
     try {
       await api.delete('/api/account', {
-        data: {
+        body: {
           password: accountPassword,
           otpCode: deleteOtp
         }

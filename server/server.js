@@ -92,6 +92,24 @@ if (fs.existsSync(clientDistPath)) {
 // Global Error Handler
 app.use((err, req, res, next) => {
   console.error('[ServerError]', err.stack || err.message);
+  if (err.name === 'MulterError') {
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? `File exceeds the maximum allowed upload size of ${process.env.MAX_FILE_MB || 50} MB.`
+        : err.message || 'File upload error';
+    return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
+      success: false,
+      message,
+      code: err.code || 'UPLOAD_ERROR'
+    });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid JSON request payload',
+      code: 'INVALID_JSON'
+    });
+  }
   const status = err.status || 500;
   res.status(status).json({
     success: false,

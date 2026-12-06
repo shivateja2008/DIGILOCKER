@@ -162,7 +162,8 @@ export default function RedactEditorModal({ isOpen, onClose, document: doc, onSa
     if (!canvas) return;
     const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
     const link = window.document.createElement('a');
-    link.download = `REDACTED_${doc.originalName.replace(/\.[^/.]+$/, "")}.jpg`;
+    const baseName = (doc.originalName || doc.title || 'document').replace(/\.[^/.]+$/, "");
+    link.download = `REDACTED_${baseName}.jpg`;
     link.href = dataUrl;
     link.click();
   };
@@ -173,20 +174,26 @@ export default function RedactEditorModal({ isOpen, onClose, document: doc, onSa
 
     setLoading(true);
     try {
-      canvas.toBlob(async (blob) => {
-        const formData = new FormData();
-        const newTitle = `[Redacted] ${doc.title}`;
-        formData.append('files', blob, `redacted_${doc.originalName}`);
-        formData.append('categoryId', doc.categoryId);
-        formData.append('title', newTitle);
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((b) => {
+          if (b) resolve(b);
+          else reject(new Error('Failed to render redacted image'));
+        }, 'image/jpeg', 0.95);
+      });
 
-        await api.upload('/api/docs', formData);
-        setSaveSuccess(true);
-        if (onSaved) onSaved();
-        setTimeout(() => {
-          onClose();
-        }, 1200);
-      }, 'image/jpeg', 0.95);
+      const formData = new FormData();
+      const safeOrig = doc.originalName || `${doc.title || 'document'}.jpg`;
+      const newTitle = `[Redacted] ${doc.title}`;
+      formData.append('files', blob, `redacted_${safeOrig.replace(/\.[^/.]+$/, '')}.jpg`);
+      formData.append('categoryId', doc.categoryId);
+      formData.append('title', newTitle);
+
+      await api.upload('/api/docs', formData);
+      setSaveSuccess(true);
+      if (onSaved) onSaved();
+      setTimeout(() => {
+        onClose();
+      }, 1200);
     } catch (err) {
       alert(`Failed to save redacted image: ${err.message}`);
     } finally {

@@ -108,17 +108,31 @@ export default function FileToolsPage() {
         const item = imgPdfFiles[i];
         if (i > 0) doc.addPage('a4', 'p');
 
-        const imgData = await new Promise((resolve) => {
+        const imgData = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = (e) => resolve(e.target.result);
+          reader.onerror = () => reject(new Error('Failed to read image file'));
           reader.readAsDataURL(item.file);
+        });
+
+        const imgDims = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+          img.onerror = () => reject(new Error('Failed to decode image'));
+          img.src = imgData;
         });
 
         // Compute aspect ratio fitting A4 (210 x 297 mm with 10mm margins)
         const maxWidth = 190;
         const maxHeight = 277;
+        const ratio = Math.min(maxWidth / imgDims.w, maxHeight / imgDims.h);
+        const renderW = imgDims.w * ratio;
+        const renderH = imgDims.h * ratio;
+        const offsetX = 10 + (maxWidth - renderW) / 2;
+        const offsetY = 10 + (maxHeight - renderH) / 2;
+        const format = item.file.type === 'image/png' ? 'PNG' : 'JPEG';
 
-        doc.addImage(imgData, 'JPEG', 10, 10, maxWidth, maxHeight, undefined, 'FAST');
+        doc.addImage(imgData, format, offsetX, offsetY, renderW, renderH, undefined, 'FAST');
       }
 
       const blob = doc.output('blob');
@@ -206,15 +220,16 @@ export default function FileToolsPage() {
   };
 
   // Common Save to Locker helper
-  const handleSaveResultToLocker = async (blob, filename) => {
+  const handleSaveResultToLocker = async (blob, filename, bypassVaultCheck = false) => {
     if (!saveCategory) {
       alert('Please select a folder');
       return;
     }
 
     const cat = categories.find(c => c._id === saveCategory);
-    if (cat?.isProtected && !isUnlocked) {
-      requestUnlock(() => handleSaveResultToLocker(blob, filename));
+    const hasVaultSession = isUnlocked || !!sessionStorage.getItem('sdl_vault_token');
+    if (cat?.isProtected && !bypassVaultCheck && !hasVaultSession) {
+      requestUnlock(() => handleSaveResultToLocker(blob, filename, true));
       return;
     }
 

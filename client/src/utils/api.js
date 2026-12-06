@@ -51,6 +51,14 @@ async function request(endpoint, options = {}) {
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      ['UNAUTHORIZED', 'TOKEN_EXPIRED', 'INVALID_TOKEN', 'USER_NOT_FOUND'].includes(data.code) &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(new CustomEvent('sdl:unauthorized', { detail: data }));
+    }
+
     let msg = data.message || `Request failed with status ${response.status}`;
     if (response.status === 500 && (!data.message || data.message === 'Internal Server Error')) {
       msg = 'Backend server is not running or unreachable on port 5000. Please start the backend server with "npm start".';

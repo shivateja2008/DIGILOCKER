@@ -220,6 +220,12 @@ router.delete('/account', requireAuth, async (req, res) => {
     }
 
     const user = await Users.findById(req.userId);
+    if (!user.password) {
+      return res.status(400).json({
+        success: false,
+        message: 'No account password is set on this Google-linked account. Set one via Forgot Password before deleting.'
+      });
+    }
     const passwordValid = await bcrypt.compare(password, user.password);
     if (!passwordValid) {
       return res.status(401).json({ success: false, message: 'Incorrect account password' });

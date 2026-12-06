@@ -53,10 +53,12 @@ export async function signInWithGoogle() {
   }
 
   try {
+    const basePath = import.meta.env.BASE_URL || '/';
+    const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/`,
+        redirectTo: `${window.location.origin}${normalizedBase}`,
         queryParams: {
           access_type: 'offline',
           prompt: 'consent'

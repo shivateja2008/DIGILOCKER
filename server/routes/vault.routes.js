@@ -271,6 +271,12 @@ router.post('/reset-confirm', requireAuth, async (req, res) => {
     const user = await Users.findById(req.userId);
 
     // Verify Account Password
+    if (!user.password) {
+      return res.status(400).json({
+        success: false,
+        message: 'This Google-linked account has no login password set. Please set an account password via Forgot Password first.'
+      });
+    }
     const passwordMatch = await bcrypt.compare(accountPassword, user.password);
     if (!passwordMatch) {
       return res.status(401).json({ success: false, message: 'Incorrect account login password.' });

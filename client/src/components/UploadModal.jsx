@@ -67,6 +67,7 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
         }
       } catch (err) {
         console.error('Failed to load categories/documents:', err);
+        setGeneralError(err.message || 'Failed to load folders. Please try again.');
       }
     };
 
@@ -82,14 +83,12 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
 
   if (!isOpen) return null;
 
+  const MAX_FILE_BYTES = 50 * 1024 * 1024;
+
   const handleFileSelect = (selectedFileList) => {
     if (!selectedFileList || selectedFileList.length === 0) return;
     const incoming = Array.from(selectedFileList);
-
-    const cleanBaseName = (name) => {
-      if (!name) return '';
-      return name.trim().replace(/\.[a-zA-Z0-9]{1,6}$/, '').trim().toLowerCase();
-    };
+    setGeneralError('');
 
     setFiles(prev => {
       const existingKeys = new Set(prev.map(f => `${f.name}-${f.size}`));
@@ -105,14 +104,24 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
             }
           }
 
+          let initialError = null;
+          let initialStatus = 'pending';
+          if (file.size === 0) {
+            initialStatus = 'error';
+            initialError = 'File is empty (0 bytes) and cannot be uploaded.';
+          } else if (file.size > MAX_FILE_BYTES) {
+            initialStatus = 'error';
+            initialError = `File exceeds the 50 MB maximum limit (${formatBytes(file.size)}).`;
+          }
+
           return {
             file,
             name: file.name,
             title: baseTitle,
             size: file.size,
-            status: 'pending', // pending | uploading | success | error
+            status: initialStatus, // pending | uploading | success | error
             progress: 0,
-            error: null
+            error: initialError
           };
         });
 
@@ -180,7 +189,7 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
     });
   };
 
-  const handleUploadAll = async () => {
+  const handleUploadAll = async (bypassVaultCheck = false) => {
     if (isUploading) return;
     if (files.length === 0) {
       setGeneralError('Please select at least one document to upload.');
@@ -191,8 +200,17 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
       return;
     }
 
-    // Check for any duplicate titles across folders before starting
+    // Check for empty titles, oversized files, or duplicate titles before starting
     for (let i = 0; i < files.length; i++) {
+      if (files[i].status === 'success') continue;
+      if (files[i].file.size === 0 || files[i].file.size > MAX_FILE_BYTES) {
+        setGeneralError(files[i].error || `File "${files[i].name}" is invalid.`);
+        return;
+      }
+      if (!files[i].title || !files[i].title.trim()) {
+        setGeneralError(`Please enter a document name/title for "${files[i].name}".`);
+        return;
+      }
       const collision = getCollision(files[i].title, i);
       if (collision) {
         setGeneralError(collision.message);
@@ -201,9 +219,10 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
     }
 
     const cat = categories.find(c => c._id === selectedCategory);
-    if (cat?.isProtected && !isUnlocked) {
+    const hasVaultSession = isUnlocked || !!sessionStorage.getItem('sdl_vault_token');
+    if (cat?.isProtected && !bypassVaultCheck && !hasVaultSession) {
       requestUnlock(() => {
-        handleUploadAll();
+        handleUploadAll(true);
       });
       return;
     }
@@ -212,14 +231,15 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
     setGeneralError('');
 
     let hadErrors = false;
+    let uploadedAny = false;
     for (let i = 0; i < files.length; i++) {
       const item = files[i];
       if (item.status === 'success') continue;
 
-      setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'uploading', progress: 30 } : f));
+      setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'uploading', progress: 30, error: null } : f));
 
       try {
-        const finalTitle = (item.title || '').trim() || item.name;
+        const finalTitle = item.title.trim();
 
         // Normal upload for <= 10 MB
         if (item.file.size <= 10 * 1024 * 1024) {
@@ -236,7 +256,10 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
           const totalChunks = Math.ceil(item.file.size / chunkSize);
 
           const initRes = await api.post('/api/docs/upload/init', {
-            filename: finalTitle,
+            title: finalTitle,
+            filename: item.file.name,
+            originalName: item.file.name,
+            mimeType: item.file.type || 'application/octet-stream',
             totalSize: item.file.size,
             totalChunks,
             categoryId: selectedCategory,
@@ -263,11 +286,19 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
           await api.post(`/api/docs/upload/${uploadId}/complete`);
         }
 
-        setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'success', progress: 100 } : f));
+        uploadedAny = true;
+        setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'success', progress: 100, error: null } : f));
       } catch (err) {
         hadErrors = true;
-        setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'error', error: err.message } : f));
+        setFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: 'error', progress: 0, error: err.message || 'Upload failed' } : f));
       }
+    }
+
+    if (uploadedAny) {
+      try {
+        const docsRes = await api.get('/api/docs?trash=false');
+        setExistingDocs(docsRes.documents || []);
+      } catch {}
     }
 
     setIsUploading(false);
@@ -277,7 +308,8 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
   };
 
   const allDone = files.length > 0 && files.every(f => f.status === 'success');
-  const hasCollisions = files.some((f, idx) => !!getCollision(f.title, idx));
+  const hasCollisions = files.some((f, idx) => f.status !== 'success' && !!getCollision(f.title, idx));
+  const hasInvalidSize = files.some(f => f.status !== 'success' && (f.file.size === 0 || f.file.size > MAX_FILE_BYTES));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-200">
@@ -393,7 +425,7 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
                             <span className="text-[10px] text-slate-400">
                               {formatBytes(item.size)}
                             </span>
-                            {item.status === 'pending' && (
+                            {(item.status === 'pending' || item.status === 'error') && (
                               <button
                                 onClick={() => removeFile(idx)}
                                 className="p-1 text-slate-400 hover:text-rose-500 rounded"
@@ -414,10 +446,11 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
                         <input
                           type="text"
                           value={item.title || ''}
+                          disabled={item.status === 'success' || item.status === 'uploading'}
                           onChange={(e) => updateFileTitle(idx, e.target.value)}
                           placeholder="e.g. 10th Marksheet, Aadhar Card, Resume"
-                          className={`w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border text-slate-900 dark:text-white text-xs outline-none font-medium shadow-sm transition-colors ${
-                            collision
+                          className={`w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border text-slate-900 dark:text-white text-xs outline-none font-medium shadow-sm transition-colors disabled:opacity-60 ${
+                            collision || item.status === 'error'
                               ? 'border-rose-500 focus:ring-1 focus:ring-rose-500'
                               : 'border-lightBorder dark:border-darkBorder focus:ring-1 focus:ring-brandBlue'
                           }`}
@@ -427,6 +460,13 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
                           <p className="text-[11px] text-rose-500 font-medium flex items-center gap-1 mt-0.5">
                             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
                             <span>{collision.message}</span>
+                          </p>
+                        )}
+
+                        {item.status === 'error' && item.error && (
+                          <p className="text-[11px] text-rose-500 font-medium flex items-center gap-1 mt-0.5">
+                            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                            <span>{item.error}</span>
                           </p>
                         )}
 
@@ -470,13 +510,13 @@ export default function UploadModal({ isOpen, onClose, defaultCategoryId = null,
           </button>
           {!allDone && (
             <button
-              onClick={handleUploadAll}
-              disabled={isUploading || files.length === 0 || hasCollisions}
+              onClick={() => handleUploadAll(false)}
+              disabled={isUploading || files.length === 0 || hasCollisions || hasInvalidSize}
               title={hasCollisions ? "Resolve duplicate names before uploading" : undefined}
               className="px-5 py-2 rounded-xl text-xs font-semibold bg-brandBlue hover:bg-brandBlueHover text-white shadow-md shadow-brandBlue/30 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUploading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span>{isUploading ? 'Uploading...' : `Upload ${files.length} File(s)`}</span>
+              <span>{isUploading ? 'Uploading...' : `Upload ${files.filter(f => f.status !== 'success').length} File(s)`}</span>
             </button>
           )}
         </div>
