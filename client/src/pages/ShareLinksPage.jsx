@@ -34,8 +34,13 @@ export default function ShareLinksPage() {
     fetchShares();
   }, []);
 
+  const getShareBaseUrl = () => {
+    const basePath = window.location.pathname.startsWith('/DIGILOCKER') ? '/DIGILOCKER' : '';
+    return `${window.location.origin}${basePath}`;
+  };
+
   const handleCopy = (token) => {
-    const url = `${window.location.origin}/s/${token}`;
+    const url = `${getShareBaseUrl()}/s/${token}`;
     navigator.clipboard.writeText(url);
     setCopiedToken(token);
     setTimeout(() => setCopiedToken(null), 1500);
@@ -77,7 +82,7 @@ export default function ShareLinksPage() {
           {shares.map((share) => {
             const isExpired = share.isExpired;
             const isRevoked = share.isRevoked;
-            const fullUrl = `${window.location.origin}/s/${share.token}`;
+            const fullUrl = `${getShareBaseUrl()}/s/${share.token}`;
 
             return (
               <div

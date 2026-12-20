@@ -48,6 +48,14 @@ async function requireAuth(req, res, next) {
       });
     }
 
+    if ((decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Your session has been logged out. Please log in again.',
+        code: 'TOKEN_EXPIRED'
+      });
+    }
+
     // Attach user to request
     req.user = user;
     req.userId = user._id;

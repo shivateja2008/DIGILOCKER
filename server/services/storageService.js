@@ -112,6 +112,14 @@ async function deleteFile(storedFilename) {
   }
 }
 
+async function reencryptStoredFile(storedFilename, { fromEncrypted, fromPassword, toEncrypted, toPassword }) {
+  const plainBuffer = await readFile(storedFilename, fromEncrypted, fromPassword);
+  const targetPath = path.join(UPLOADS_DIR, storedFilename);
+  const outBuffer = toEncrypted ? encryptVaultBuffer(plainBuffer, toPassword) : plainBuffer;
+  fs.writeFileSync(targetPath, outBuffer);
+  return !!toEncrypted;
+}
+
 module.exports = {
   UPLOADS_DIR,
   CHUNKS_DIR,
@@ -121,5 +129,6 @@ module.exports = {
   checkStorageQuota,
   saveFile,
   readFile,
-  deleteFile
+  deleteFile,
+  reencryptStoredFile
 };

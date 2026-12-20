@@ -4,6 +4,7 @@ const { requireAuth } = require('../middleware/auth');
 const { verifyVaultToken } = require('../middleware/vaultAuth');
 const { Categories, Documents } = require('../db');
 const { logActivity } = require('../services/activityService');
+const { reencryptStoredFile } = require('../services/storageService');
 
 // 1. GET ALL CATEGORIES WITH DOCUMENT COUNTS
 router.get('/', requireAuth, async (req, res) => {
@@ -84,6 +85,13 @@ router.put('/:id', requireAuth, async (req, res) => {
 
     const updated = await Categories.findByIdAndUpdate(id, updates);
 
+    if (updates.name && updates.name !== category.name) {
+      await Documents.updateMany(
+        { categoryId: id, userId: req.userId },
+        { categoryName: updates.name }
+      );
+    }
+
     await logActivity({
       userId: req.userId,
       action: 'category_rename',
@@ -113,13 +121,35 @@ router.put('/:id/lock', requireAuth, verifyVaultToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'The default Protected Certificates folder is always locked' });
     }
 
-    const updated = await Categories.findByIdAndUpdate(id, { isProtected: !!isProtected });
+    const targetProtected = !!isProtected;
+    const docsInCategory = await Documents.find({ categoryId: id, userId: req.userId });
+    for (const doc of docsInCategory) {
+      if (doc.storedFilename && doc.isEncrypted !== targetProtected) {
+        if (targetProtected && req.vault?.vaultPassword) {
+          await reencryptStoredFile(doc.storedFilename, {
+            fromEncrypted: !!doc.isEncrypted,
+            fromPassword: req.vault.vaultPassword,
+            toEncrypted: true,
+            toPassword: req.vault.vaultPassword
+          });
+          await Documents.findByIdAndUpdate(doc._id, { isProtected: true, isEncrypted: true });
+        } else if (!targetProtected && doc.isEncrypted && req.vault?.vaultPassword) {
+          await reencryptStoredFile(doc.storedFilename, {
+            fromEncrypted: true,
+            fromPassword: req.vault.vaultPassword,
+            toEncrypted: false,
+            toPassword: null
+          });
+          await Documents.findByIdAndUpdate(doc._id, { isProtected: false, isEncrypted: false });
+        } else {
+          await Documents.findByIdAndUpdate(doc._id, { isProtected: targetProtected });
+        }
+      } else {
+        await Documents.findByIdAndUpdate(doc._id, { isProtected: targetProtected });
+      }
+    }
 
-    // Also update all documents inside this category
-    await Documents.updateMany(
-      { categoryId: id, userId: req.userId },
-      { isProtected: !!isProtected }
-    );
+    const updated = await Categories.findByIdAndUpdate(id, { isProtected: targetProtected });
 
     await logActivity({
       userId: req.userId,

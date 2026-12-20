@@ -173,7 +173,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
 
     // Generate JWT
     const token = jwt.sign(
-      { userId: newUser._id, email: newUser.email, phone: newUser.phone },
+      { userId: newUser._id, email: newUser.email, phone: newUser.phone, tokenVersion: newUser.tokenVersion || 0 },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -272,7 +272,7 @@ router.post('/login', authLimiter, async (req, res) => {
     await Users.findByIdAndUpdate(user._id, { lastLoginAt: new Date().toISOString() });
 
     const token = jwt.sign(
-      { userId: user._id, email: user.email, phone: user.phone },
+      { userId: user._id, email: user.email, phone: user.phone, tokenVersion: user.tokenVersion || 0 },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -367,7 +367,7 @@ router.post('/login-otp/verify', authLimiter, async (req, res) => {
     await Users.findByIdAndUpdate(user._id, { lastLoginAt: new Date().toISOString() });
 
     const token = jwt.sign(
-      { userId: user._id, email: user.email, phone: user.phone },
+      { userId: user._id, email: user.email, phone: user.phone, tokenVersion: user.tokenVersion || 0 },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -466,7 +466,8 @@ router.post('/reset-password', authLimiter, async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     await Users.findByIdAndUpdate(user._id, {
       password: hashedPassword,
-      passwordLastChangedAt: new Date().toISOString()
+      passwordLastChangedAt: new Date().toISOString(),
+      tokenVersion: (user.tokenVersion || 0) + 1
     });
 
     await logActivity({
@@ -557,7 +558,7 @@ router.post('/google-auth', authLimiter, async (req, res) => {
     }
 
     const token = jwt.sign(
-      { userId: user._id, email: user.email, phone: user.phone },
+      { userId: user._id, email: user.email, phone: user.phone, tokenVersion: user.tokenVersion || 0 },
       JWT_SECRET,
       { expiresIn: '7d' }
     );

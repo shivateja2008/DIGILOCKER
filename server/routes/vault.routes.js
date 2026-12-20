@@ -4,9 +4,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { requireAuth } = require('../middleware/auth');
 const { VAULT_JWT_SECRET } = require('../middleware/vaultAuth');
-const { Users } = require('../db');
+const { Users, Documents, Shares } = require('../db');
 const { logActivity } = require('../services/activityService');
 const { sendOtp, verifyOtp } = require('../services/otpService');
+const { reencryptStoredFile } = require('../services/storageService');
 
 // 1. SETUP VAULT PASSWORD (First-time setup)
 router.post('/setup', requireAuth, async (req, res) => {
@@ -209,11 +210,37 @@ router.put('/password', requireAuth, async (req, res) => {
       return res.status(401).json({ success: false, message: 'Incorrect current vault password' });
     }
 
+    // Re-encrypt all encrypted vault documents with the new vault password
+    const encryptedDocs = await Documents.find({ userId: req.userId, isEncrypted: true });
+    for (const doc of encryptedDocs) {
+      if (doc.storedFilename) {
+        await reencryptStoredFile(doc.storedFilename, {
+          fromEncrypted: true,
+          fromPassword: currentPassword,
+          toEncrypted: true,
+          toPassword: newPassword
+        });
+      }
+    }
+
+    // Update vault password snapshot on active vault shares
+    const vaultShares = await Shares.find({ userId: req.userId, isVaultDoc: true, isActive: true });
+    for (const share of vaultShares) {
+      await Shares.findByIdAndUpdate(share._id, { vaultPasswordSnapshot: newPassword });
+    }
+
     const newHash = await bcrypt.hash(newPassword, 10);
     await Users.findByIdAndUpdate(req.userId, {
       vaultPasswordHash: newHash,
       vaultPasswordLastChangedAt: new Date().toISOString()
     });
+
+    const autoLockMinutes = user.settings?.vaultAutoLockMinutes || 10;
+    const vaultToken = jwt.sign(
+      { userId: req.userId, vaultPassword: newPassword },
+      VAULT_JWT_SECRET,
+      { expiresIn: `${autoLockMinutes}m` }
+    );
 
     await logActivity({
       userId: req.userId,
@@ -223,7 +250,12 @@ router.put('/password', requireAuth, async (req, res) => {
       userAgent: req.headers['user-agent']
     });
 
-    return res.json({ success: true, message: 'Vault password updated successfully.' });
+    return res.json({
+      success: true,
+      message: 'Vault password updated successfully.',
+      vaultToken,
+      expiresInMinutes: autoLockMinutes
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

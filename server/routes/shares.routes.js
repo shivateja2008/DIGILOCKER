@@ -64,7 +64,8 @@ router.post('/docs/:id/share', requireAuth, optionalVaultToken, async (req, res)
       userAgent: req.headers['user-agent']
     });
 
-    const shareUrl = `${req.protocol}://${req.get('host')}/s/${token}`;
+    const origin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
+    const shareUrl = `${origin.replace(/\/$/, '')}/s/${token}`;
 
     return res.status(201).json({
       success: true,
@@ -230,10 +231,12 @@ router.get('/public/share/:token/file', async (req, res) => {
     });
 
     const isDownload = req.query.download === 'true';
-    res.setHeader('Content-Type', doc.mimeType);
+    const baseName = doc.originalName || doc.title || 'document';
+    const safeFilename = baseName.replace(/["\r\n]/g, '_');
+    res.setHeader('Content-Type', doc.mimeType || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
-      `${isDownload ? 'attachment' : 'inline'}; filename="${encodeURIComponent(doc.originalName)}"`
+      `${isDownload ? 'attachment' : 'inline'}; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(baseName)}`
     );
     res.setHeader('Content-Length', fileBuffer.length);
 

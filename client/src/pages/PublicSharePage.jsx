@@ -71,7 +71,23 @@ export default function PublicSharePage() {
     loadFile(password);
   };
 
-  return (
+    const rawUrl = `/api/public/share/${token}/file?download=true${password ? `&password=${encodeURIComponent(password)}` : ''}`;
+    const apiBase = import.meta.env.VITE_API_URL || '';
+    const downloadUrl = `${apiBase}${rawUrl}`;
+
+    const handleDownloadClick = (e) => {
+      if (fileBlobUrl) {
+        e.preventDefault();
+        const link = document.createElement('a');
+        link.href = fileBlobUrl;
+        link.download = shareInfo?.originalName || shareInfo?.title || 'document';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    };
+
+    return (
     <div className="min-h-screen bg-[#04060d] text-slate-100 flex flex-col items-center justify-between p-4">
       {/* Top Navbar */}
       <header className="w-full max-w-4xl py-4 flex items-center justify-between border-b border-slate-800">
@@ -141,7 +157,8 @@ export default function PublicSharePage() {
 
                 <div className="flex items-center gap-2">
                   <a
-                    href={`/api/public/share/${token}/file?download=true${password ? `&password=${encodeURIComponent(password)}` : ''}`}
+                    href={downloadUrl}
+                    onClick={handleDownloadClick}
                     className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brandBlue text-white hover:bg-brandBlueHover flex items-center gap-1.5 shadow-md"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -170,7 +187,8 @@ export default function PublicSharePage() {
                       <FileText className="w-12 h-12 mx-auto mb-2 text-brandBlue" />
                       <p className="text-xs mb-3">Preview unavailable in browser for this format.</p>
                       <a
-                        href={`/api/public/share/${token}/file?download=true${password ? `&password=${encodeURIComponent(password)}` : ''}`}
+                        href={downloadUrl}
+                        onClick={handleDownloadClick}
                         className="px-4 py-2 rounded-xl text-xs font-semibold bg-brandBlue text-white"
                       >
                         Download Original File

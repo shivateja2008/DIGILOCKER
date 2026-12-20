@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { requireAuth } = require('../middleware/auth');
-const { Users, Categories, Documents, Shares, PersonalInfo, Payments, ActivityLogs } = require('../db');
+const { Users, Categories, Documents, Shares, PersonalInfo, Payments, ActivityLogs, UploadChunks } = require('../db');
 const { sendOtp, verifyOtp } = require('../services/otpService');
 const { logActivity } = require('../services/activityService');
 const { deleteFile } = require('../services/storageService');
@@ -176,6 +176,10 @@ router.post('/profile/settings', requireAuth, async (req, res) => {
 // LOGOUT ALL DEVICES
 router.post('/logout-all', requireAuth, async (req, res) => {
   try {
+    await Users.findByIdAndUpdate(req.userId, {
+      tokenVersion: (req.user.tokenVersion || 0) + 1
+    });
+
     await logActivity({
       userId: req.userId,
       action: 'logout_all',
@@ -257,6 +261,7 @@ router.delete('/account', requireAuth, async (req, res) => {
     await PersonalInfo.deleteMany({ userId: req.userId });
     await Payments.deleteMany({ userId: req.userId });
     await ActivityLogs.deleteMany({ userId: req.userId });
+    await UploadChunks.deleteMany({ userId: req.userId });
     await Users.findByIdAndDelete(req.userId);
 
     return res.json({

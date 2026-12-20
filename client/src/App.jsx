@@ -139,7 +139,7 @@ export default function App() {
   const { isAuthenticated, isLoading } = useAuth();
   const basename = (typeof window !== 'undefined' && window.location.pathname.startsWith('/DIGILOCKER'))
     ? '/DIGILOCKER'
-    : (import.meta.env.BASE_URL || '/');
+    : '/';
 
   return (
     <BrowserRouter basename={basename}>

@@ -18,7 +18,7 @@ import { useVault } from '../context/VaultContext';
 
 export default function PasswordsPage() {
   const { user } = useAuth();
-  const { requestUnlock } = useVault();
+  const { isUnlocked, unlockVault, requestUnlock } = useVault();
 
   // Password audit info
   const [passwordInfo, setPasswordInfo] = useState(null);
@@ -118,10 +118,13 @@ export default function PasswordsPage() {
     setVaultSuccess('');
 
     try {
-      await api.put('/api/vault/password', {
+      const res = await api.put('/api/vault/password', {
         currentPassword: currentVaultPwd,
         newPassword: newVaultPwd
       });
+      if (isUnlocked && res?.vaultToken) {
+        unlockVault(res.vaultToken, res.expiresInMinutes || 10);
+      }
       setVaultSuccess('Vault password changed successfully!');
       setCurrentVaultPwd('');
       setNewVaultPwd('');

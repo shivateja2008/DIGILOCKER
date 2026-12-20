@@ -339,20 +339,20 @@ export default function BillingPage() {
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="flex justify-between py-1 border-b border-slate-700/60">
-                <span className="text-slate-400">Plan:</span>
-                <span className="font-bold text-white">{selectedPlanToUpgrade.name}</span>
+              <div className="flex justify-between py-1 border-b border-lightBorder dark:border-slate-700/60">
+                <span className="text-slate-500 dark:text-slate-400">Plan:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{selectedPlanToUpgrade.name}</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-slate-700/60">
-                <span className="text-slate-400">Storage Limit:</span>
-                <span className="font-bold text-emerald-400">{selectedPlanToUpgrade.storageGB} GB</span>
+              <div className="flex justify-between py-1 border-b border-lightBorder dark:border-slate-700/60">
+                <span className="text-slate-500 dark:text-slate-400">Storage Limit:</span>
+                <span className="font-bold text-emerald-500 dark:text-emerald-400">{selectedPlanToUpgrade.storageGB} GB</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-slate-700/60">
-                <span className="text-slate-400">Billing Frequency:</span>
-                <span className="capitalize text-white font-medium">Annual (1 Year)</span>
+              <div className="flex justify-between py-1 border-b border-lightBorder dark:border-slate-700/60">
+                <span className="text-slate-500 dark:text-slate-400">Billing Frequency:</span>
+                <span className="capitalize text-slate-900 dark:text-white font-medium">Annual (1 Year)</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-slate-700/60 text-sm">
-                <span className="text-slate-300 font-bold">Total Payable:</span>
+              <div className="flex justify-between py-1 border-b border-lightBorder dark:border-slate-700/60 text-sm">
+                <span className="text-slate-700 dark:text-slate-300 font-bold">Total Payable:</span>
                 <div className="text-right">
                   <span className="font-black text-brandBlue text-base">
                     ₹{selectedPlanToUpgrade.price?.yearly}
@@ -367,8 +367,8 @@ export default function BillingPage() {
 
             <button
               onClick={handleSimulatePaymentSuccess}
-              disabled={isProcessingPayment}
-              className="w-full py-3 px-4 rounded-xl font-bold text-xs bg-brandBlue hover:bg-brandBlueHover text-white shadow-lg shadow-brandBlue/30 transition-all flex items-center justify-center gap-2"
+              disabled={isProcessingPayment || !orderData}
+              className="w-full py-3 px-4 rounded-xl font-bold text-xs bg-brandBlue hover:bg-brandBlueHover text-white shadow-lg shadow-brandBlue/30 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isProcessingPayment ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />

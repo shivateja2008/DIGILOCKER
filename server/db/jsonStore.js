@@ -32,7 +32,7 @@ class Collection {
 
   save() {
     try {
-      const tempPath = `${this.filePath}.tmp.${Date.now()}`;
+      const tempPath = `${this.filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
       fs.writeFileSync(tempPath, JSON.stringify(this.data, null, 2), 'utf8');
       fs.renameSync(tempPath, this.filePath);
     } catch (err) {

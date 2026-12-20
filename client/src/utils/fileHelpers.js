@@ -1,5 +1,7 @@
 import { api } from './api';
 
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
 /**
  * Returns an authenticated direct URL for streaming/downloading a document.
  * Appends JWT token and vaultToken in query parameters for native <img>, <iframe>,
@@ -10,7 +12,7 @@ export function getDocumentFileUrl(docId, isDownload = false) {
   const token = localStorage.getItem('sdl_token');
   const vaultToken = sessionStorage.getItem('sdl_vault_token');
 
-  let url = `/api/docs/${docId}/file?download=${isDownload ? 'true' : 'false'}`;
+  let url = `${API_BASE}/api/docs/${docId}/file?download=${isDownload ? 'true' : 'false'}`;
   if (token) {
     url += `&token=${encodeURIComponent(token)}`;
   }
@@ -42,7 +44,7 @@ export async function downloadDocument(doc) {
       if (token) headers['Authorization'] = `Bearer ${token}`;
       if (vaultToken) headers['x-vault-token'] = vaultToken;
 
-      const directRes = await fetch(`/api/docs/${doc._id}/file?download=true`, { headers });
+      const directRes = await fetch(`${API_BASE}/api/docs/${doc._id}/file?download=true`, { headers });
       if (!directRes.ok) throw new Error(`Download failed (${directRes.status})`);
       blob = await directRes.blob();
     }
@@ -81,7 +83,7 @@ export async function fetchDocumentBlob(docId) {
   if (token) headers['Authorization'] = `Bearer ${token}`;
   if (vaultToken) headers['x-vault-token'] = vaultToken;
 
-  const res = await fetch(`/api/docs/${docId}/file`, { headers });
+  const res = await fetch(`${API_BASE}/api/docs/${docId}/file`, { headers });
   if (!res.ok) {
     let errMessage = `Error ${res.status}: Failed to load file preview`;
     try {

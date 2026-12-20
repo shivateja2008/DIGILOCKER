@@ -159,8 +159,14 @@ router.post('/verify-payment', requireAuth, async (req, res) => {
       planExpiresAt: expiryDate.toISOString()
     });
 
-    // Record completed payment
-    const payment = await Payments.create({
+    // Update pending payment record if present, otherwise create completed payment
+    const pendingPayment = await Payments.findOne({
+      userId: req.userId,
+      orderId: razorpay_order_id,
+      status: 'pending'
+    });
+
+    const paymentPayload = {
       userId: req.userId,
       orderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,
@@ -172,7 +178,11 @@ router.post('/verify-payment', requireAuth, async (req, res) => {
       currency: 'INR',
       status: 'completed',
       expiresAt: expiryDate.toISOString()
-    });
+    };
+
+    const payment = pendingPayment
+      ? await Payments.findByIdAndUpdate(pendingPayment._id, paymentPayload)
+      : await Payments.create(paymentPayload);
 
     await logActivity({
       userId: req.userId,

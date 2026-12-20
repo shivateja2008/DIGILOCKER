@@ -329,9 +329,9 @@ export default function VaultModal() {
 
               {forgotStep === 1 ? (
                 <div className="text-center py-2 space-y-4">
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     We will send a 6-digit verification code to: <br />
-                    <span className="font-semibold text-slate-200">
+                    <span className="font-semibold text-slate-900 dark:text-slate-200">
                       {user?.email || user?.phone}
                     </span>
                   </p>
@@ -345,7 +345,7 @@ export default function VaultModal() {
                   </button>
                   <button
                     onClick={() => setMode('unlock')}
-                    className="text-xs text-slate-400 hover:underline"
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:underline"
                   >
                     Back to Unlock
                   </button>
@@ -353,13 +353,13 @@ export default function VaultModal() {
               ) : (
                 <form onSubmit={handleForgotConfirm} className="space-y-3">
                   {devOtp && (
-                    <div className="p-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs font-mono text-center">
+                    <div className="p-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 dark:text-emerald-400 rounded-lg text-xs font-mono text-center">
                       Dev Mode OTP: <b>{devOtp}</b>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                       Enter 6-Digit OTP
                     </label>
                     <input
@@ -368,12 +368,12 @@ export default function VaultModal() {
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value)}
                       placeholder="e.g. 123456"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-darkBorder text-center font-mono text-lg tracking-widest text-white outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-center font-mono text-lg tracking-widest text-slate-900 dark:text-white outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                       Current Account Login Password
                     </label>
                     <input
@@ -381,12 +381,12 @@ export default function VaultModal() {
                       value={accountPassword}
                       onChange={(e) => setAccountPassword(e.target.value)}
                       placeholder="Account password"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-darkBorder text-sm text-white outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                       New Vault Password (Min 8 chars)
                     </label>
                     <input
@@ -394,7 +394,7 @@ export default function VaultModal() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="New vault password"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-darkBorder text-sm text-white outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-lightBorder dark:border-darkBorder text-sm text-slate-900 dark:text-white outline-none"
                     />
                   </div>
 

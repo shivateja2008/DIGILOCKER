@@ -13,7 +13,8 @@ const {
   checkStorageQuota,
   saveFile,
   readFile,
-  deleteFile
+  deleteFile,
+  reencryptStoredFile
 } = require('../services/storageService');
 const { calculateHash } = require('../services/cryptoService');
 
@@ -407,6 +408,15 @@ router.put('/:id', requireAuth, optionalVaultToken, async (req, res) => {
         if (targetCat.isProtected && !req.vault?.unlocked) {
           return res.status(403).json({ success: false, message: 'Unlock vault before moving to a protected category', code: 'VAULT_LOCKED' });
         }
+        if (doc.storedFilename && !!doc.isEncrypted !== !!targetCat.isProtected && req.vault?.vaultPassword) {
+          await reencryptStoredFile(doc.storedFilename, {
+            fromEncrypted: !!doc.isEncrypted,
+            fromPassword: req.vault.vaultPassword,
+            toEncrypted: !!targetCat.isProtected,
+            toPassword: targetCat.isProtected ? req.vault.vaultPassword : null
+          });
+          updates.isEncrypted = !!targetCat.isProtected;
+        }
         updates.categoryId = targetCat._id;
         updates.categoryName = targetCat.name;
         updates.isProtected = targetCat.isProtected;
@@ -455,6 +465,26 @@ router.put('/:id/restore', requireAuth, async (req, res) => {
   try {
     const doc = await Documents.findOne({ _id: req.params.id, userId: req.userId });
     if (!doc) return res.status(404).json({ success: false, message: 'Document not found in Trash' });
+
+    const allActiveDocs = await Documents.find({
+      userId: req.userId,
+      isTrash: { $ne: true }
+    });
+    const docNorm = (doc.title || '').trim().toLowerCase();
+    const docBase = getBaseDocTitle(doc.title);
+    const conflict = allActiveDocs.find(d => {
+      if (d._id === doc._id) return false;
+      if (doc.hash && d.hash === doc.hash) return true;
+      const dNorm = (d.title || '').trim().toLowerCase();
+      const dBase = getBaseDocTitle(d.title);
+      return dNorm === docNorm || (docBase && dBase === docBase);
+    });
+    if (conflict) {
+      return res.status(409).json({
+        success: false,
+        message: `Cannot restore because "${conflict.title}" already exists in "${conflict.categoryName}". Rename or delete the existing file first.`
+      });
+    }
 
     await Documents.findByIdAndUpdate(doc._id, {
       isTrash: false,

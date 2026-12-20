@@ -33,9 +33,16 @@ async function request(endpoint, options = {}) {
 
   // Handle file stream responses
   const contentType = response.headers.get('content-type') || '';
-  if (contentType.includes('application/pdf') ||
+  const contentDisposition = response.headers.get('content-disposition') || '';
+  if (contentDisposition ||
+      contentType.includes('application/pdf') ||
       contentType.includes('image/') ||
+      contentType.includes('video/') ||
+      contentType.includes('audio/') ||
       contentType.includes('application/zip') ||
+      contentType.includes('application/msword') ||
+      contentType.includes('application/vnd.openxmlformats') ||
+      contentType.includes('text/plain') ||
       contentType.includes('application/octet-stream')) {
     if (!response.ok) {
       throw new Error(`Failed to load file (${response.status})`);
